@@ -64,3 +64,9 @@ id = "com.amazon.gipc.uuid.*"
 [offers]
 [[offers.service]]
 id = "com.amazon.gipc.uuid.*"
+
+# Most Jellyfin servers are reached over plain http:// on the home network. The
+# media player refuses http:// streams ("Invalid or insecure URI scheme") unless
+# the server's host is allowed here; API calls over http work without this.
+[network-traffic-policy.cleartext]
+allowed-domains = ["*"]

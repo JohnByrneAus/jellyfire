@@ -115,3 +115,11 @@ describe('directPlayProblem', () => {
 		expect(directPlayProblem(profile, multi, 1)).toBe('audio codec truehd');
 	});
 });
+
+describe('buildDeviceProfile', () => {
+	it('asks for AAC audio in converted video streams', () => {
+		// AC3 in a converted MPEG-TS stream fails to play on a Fire TV Stick 4K Select.
+		const video = buildDeviceProfile().TranscodingProfiles.find((p) => p.Type === 'Video');
+		expect(video?.AudioCodec).toBe('aac');
+	});
+});

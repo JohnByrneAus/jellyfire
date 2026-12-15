@@ -8,17 +8,19 @@ video natively instead of showing a web page.
 
 ## Status
 
-**Version 0.1: written and tested off-device, not yet run on a Fire TV.**
+**Version 0.1: running on a Fire TV Stick 4K Select (Vega OS 2.1), first-run
+checklist in progress.**
 
 - ✅ The whole app type-checks against Amazon's Vega SDK types.
-- ✅ The JavaScript and Hermes bundles build with the Vega build tools.
-- ✅ 44 unit tests cover seeking, progress reporting, choosing how to play a
-  file, and the server API.
+- ✅ Builds with Vega SDK 2.0.15159 and installs on the device.
+- ✅ 45 unit tests cover seeking, progress reporting, choosing how to play a
+  file, the device profile and the server API.
 - ✅ 6 integration tests pass against a real Jellyfin 12.4 server: sign-in,
   browsing, direct play, audio-only conversion, saving resume points, marking
   watched and Next Up.
-- ❓ Not yet run on a device. The first install will probably turn up layout
-  and remote-control details to fix.
+- ✅ On the device: password sign-in, H.264 direct play, converted streams
+  (AVI), and holding ◀ / ▶ to scrub. See the first-run checklist below for
+  what's still to test.
 
 ## What it does
 
@@ -57,9 +59,13 @@ just without the picture.
 **Plays what the device can, converts the rest**
 - Files the Fire TV can decode are streamed as they are (H.264 or HEVC video;
   AAC, AC3, E-AC3, FLAC, Opus, MP3 audio; in MKV, MP4, MOV or TS).
-- Everything else is converted by the server. Where possible only the audio is
-  converted (for example DTS → AAC) and the video is copied, which is light on
-  the server.
+- Everything else is converted by the server into an MPEG-TS stream. Where
+  possible only the audio is converted (for example DTS → AAC) and the video is
+  copied, which is light on the server. Converted audio is always AAC: AC3 in a
+  converted stream doesn't play on the Fire TV Stick 4K Select.
+- Servers on plain `http://` work. Vega's media player refuses `http://` streams
+  unless the app allows it, which `manifest.toml` does in its
+  `[network-traffic-policy.cleartext]` section.
 - Sign-in is by user name and password, or Quick Connect: a code appears on the
   TV and you approve it from the Jellyfin app on your phone, with no typing on
   the remote.
@@ -82,38 +88,94 @@ You need a Linux (Ubuntu 20.04 or newer, Kubuntu included) or macOS computer,
 and the Fire TV connected to it by USB while installing.
 
 1. **Node.js 22.14 or newer.** [nvm](https://github.com/nvm-sh/nvm) is the
-   easiest way: `nvm install 22`.
+   easiest way: `nvm install 22`. If `~/.npmrc` sets a global `prefix`, nvm
+   won't switch versions. Either remove that line, or put Node 22 first on your
+   PATH for builds:
+   `export PATH="$HOME/.nvm/versions/node/v22.24.0/bin:$PATH"`.
 2. **The Vega SDK.** Follow Amazon's
    [install guide](https://developer.amazon.com/docs/vega/2.0/install-vega-sdk).
    It includes a one-line installer plus a few packages (`build-essential`,
-   `jq`, `lz4`, Python development libraries).
+   `jq`, `lz4`, Python development libraries). Run the installer in a real
+   terminal, because it asks questions. Afterwards `vega --version` should
+   print the SDK and CLI versions. Open a new terminal, or run
+   `source ~/vega/env`, to get `vega` on your PATH.
+
+   On Ubuntu newer than 24.04 the SDK's profiling tool (KeplerPerfCLI) crashes
+   during install because it expects Python 3.8. Building and installing apps
+   don't use it.
 3. **Developer Mode on the Fire TV.** This needs a free Amazon developer
-   account. Register the device and turn on Developer Mode, following
-   [Amazon's guide](https://developer.amazon.com/docs/vega/0.21/run-apps.html).
-   In short: Settings → My Fire TV → About, press select on the device name
-   7 times, then follow the prompts.
+   account, and the Fire TV on the same network as the computer. See
+   [Amazon's guide](https://developer.amazon.com/docs/vega/0.21/developer-mode).
+   1. On the TV: Settings → My Fire TV → About, and press select on the device
+      name 7 times.
+   2. Back, then Developer options → Developer Mode → Continue. The TV shows a
+      6-digit code.
+   3. On the computer:
+
+      ```bash
+      vega devmode login                      # opens a browser; click Allow
+      vega devmode enable-device --code 123456
+      ```
+
+      The device restarts. After that, `vega device list` shows it when it's
+      connected by USB.
 4. **Build and install:**
 
    ```bash
    npm ci
    npm run build:release
    vega device list
-   vega run-app build/<path-to>.vpkg io.github.johnbyrneaus.jellyfinclient.main
+   vega device install-app --packagePath build/armv7-release/jellyfin-vega-client_armv7.vpkg
+   vega device launch-app --appName io.github.johnbyrneaus.jellyfinclient.main
    ```
 
-   The build prints where it put the `.vpkg` file.
+   The build makes a package for each processor type in
+   `build/<arch>-release/`. The Fire TV Stick 4K Select needs `armv7`. To
+   check another device, run `vega device run-cmd --command 'uname -m'`.
+   If more than one device is connected, add `-d <serial>` after
+   `vega device`.
+
+### Reading the device log
+
+The app's `console` output and the media player's messages are in the device
+log. It only keeps a short recent window, so save it to a file while you test:
+
+```bash
+adb -s <serial> shell 'loggingctl log -f -o short_precise' > device.log
+grep jellyfinclient device.log
+```
+
+`loggingctl log` with no options prints its help instead of the log. For
+playback problems, search for `MEDIA_PLAYERV2`. Lines such as
+`Failed to link pads` or `Invalid or insecure URI scheme` show why a stream
+didn't start, even when the app got no error event.
 
 ### First run checklist
 
 These are the things that couldn't be tested without a device:
 
-- [ ] The app installs and opens (if the build rejects `manifest.toml`, the error names the line).
-- [ ] Sign-in works, both by password and by Quick Connect.
+Tested on a Fire TV Stick 4K Select with Vega OS 2.1:
+
+- [x] The app installs and opens.
+- [x] Sign-in by password works.
+- [ ] Sign-in by Quick Connect works.
 - [ ] Focus moves sensibly with the D-pad on every screen.
-- [ ] A normal H.264 MKV plays with picture and sound.
+- [x] H.264 plays with picture and sound. It was hardware-decoded, with AAC
+  audio. Every file so far has gone through the MP4 demuxer, so an MKV
+  demuxed as MKV is still to be seen.
+- [x] A file the device can't play directly (AVI) plays after the server
+  converts it. This needed AAC-only audio in converted streams.
+- [ ] A file with AC3 or E-AC3 audio plays directly. This is suspect: AC3 went
+  to HDMI passthrough and failed in a converted stream. If it fails here too,
+  take `ac3` and `eac3` out of `DEFAULT_AUDIO_CODECS` so the server converts
+  the audio.
 - [ ] An HEVC (x265) file plays.
 - [ ] A file with DTS or TrueHD audio plays (audio converted by the server).
-- [ ] Holding ◀ / ▶ scrubs and releasing stops it (this depends on the remote sending key-up events).
+- [x] Holding ◀ / ▶ scrubs and jumps on release, so the remote sends key-up
+  events.
+- [ ] Trickplay thumbnails show while scrubbing. This needs trickplay images
+  generated on the server. Vega doesn't implement `overflow: 'hidden'`, which
+  the preview uses to crop one thumbnail out of a tile, so expect to fix that.
 - [ ] Resume works after leaving and reopening a video.
 - [ ] Up Next appears at the end of an episode.
 

@@ -124,7 +124,10 @@ export function buildDeviceProfile(options: ProfileOptions = {}): DeviceProfile 
 				Container: 'ts',
 				Type: 'Video',
 				VideoCodec: 'h264,hevc',
-				AudioCodec: 'aac,ac3,eac3',
+				// AAC only. Tested on a Fire TV Stick 4K Select: AC3 in a converted MPEG-TS
+				// stream goes to HDMI passthrough without channel or rate information, the
+				// audio output rejects it and the player stops without an error event.
+				AudioCodec: 'aac',
 				Protocol: 'http',
 				Context: 'Streaming',
 				MaxAudioChannels: channels,

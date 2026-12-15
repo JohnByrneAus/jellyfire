@@ -16,6 +16,8 @@ import { colors, font, space } from '../theme';
 const TICK_MS = 100;
 const OVERLAY_MS = 4000;
 const UP_NEXT_MS = 10_000;
+/** How long a stream may take to start, including the server starting a conversion. */
+const START_TIMEOUT_MS = 45_000;
 /** Ignore repeated key-downs for the same key within this window (remotes repeat while held). */
 const KEY_REPEAT_MS = 1000;
 
@@ -63,6 +65,15 @@ export function PlayerScreen({ itemId, startOver }: { itemId: string; startOver?
 	const overlayRef = useRef(true);
 	const upNextRef = useRef<{ item: BaseItem; deadline: number } | null>(null);
 	const keyDowns = useRef<Record<string, number>>({});
+	/** Fires if a newly loaded stream never starts. The player doesn't always send an error event when it gives up. */
+	const startWatchdog = useRef<ReturnType<typeof setTimeout> | null>(null);
+
+	const clearStartWatchdog = useCallback(() => {
+		if (startWatchdog.current) {
+			clearTimeout(startWatchdog.current);
+			startWatchdog.current = null;
+		}
+	}, []);
 
 	const currentPosition = useCallback((): number => {
 		if (seekingTo.current !== null) {
@@ -110,9 +121,14 @@ export function PlayerScreen({ itemId, startOver }: { itemId: string; startOver?
 			seekingTo.current = next.initialSeekSeconds;
 		}
 		buffering.current = true;
+		clearStartWatchdog();
+		startWatchdog.current = setTimeout(() => {
+			startWatchdog.current = null;
+			setError("The video didn't start. The server may be unreachable, or this device may not support the file.");
+		}, START_TIMEOUT_MS);
 		p.src = next.url;
 		p.play();
-	}, []);
+	}, [clearStartWatchdog]);
 
 	// ----- Start playback -----
 	useEffect(() => {
@@ -134,6 +150,11 @@ export function PlayerScreen({ itemId, startOver }: { itemId: string; startOver?
 				return;
 			}
 			const tp = pickTrickplay(fullItem, first.mediaSource.Id, 320);
+			console.info(
+				tp
+					? `Trickplay: ${tp.width}px, ${tp.info.ThumbnailCount} thumbnails, ${tp.info.TileWidth}x${tp.info.TileHeight} per tile`
+					: `Trickplay: none for this item (server sent ${Object.keys(fullItem.Trickplay ?? {}).length} sources)`,
+			);
 			if (tp) {
 				setTrickplay({ ...tp, mediaSourceId: first.mediaSource.Id });
 			}
@@ -167,6 +188,7 @@ export function PlayerScreen({ itemId, startOver }: { itemId: string; startOver?
 				buffering.current = true;
 			});
 			on('playing', () => {
+				clearStartWatchdog();
 				buffering.current = false;
 				paused.current = false;
 				// A restarted transcode starts at its offset, so the position is right once frames arrive.
@@ -186,6 +208,7 @@ export function PlayerScreen({ itemId, startOver }: { itemId: string; startOver?
 				handleEndedRef.current();
 			});
 			on('error', () => {
+				clearStartWatchdog();
 				const code = p.error?.code;
 				setError(
 					`Playback failed${code ? ` (error ${code})` : ''}. The video format may not be supported on this device.`,
@@ -206,6 +229,7 @@ export function PlayerScreen({ itemId, startOver }: { itemId: string; startOver?
 
 		return () => {
 			cancelled = true;
+			clearStartWatchdog();
 			const p = player.current;
 			const position = currentPosition();
 			// Reporting "stopped" also tells the server to end any conversion it was running for us.
