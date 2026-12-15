@@ -302,8 +302,18 @@ export class JellyfinApi {
 	trickplayTileUrl(itemId: string, mediaSourceId: string, width: number, tileIndex: number): string {
 		return `${this.serverUrl}/Videos/${encodeURIComponent(itemId)}/Trickplay/${width}/${tileIndex}.jpg${buildQuery({
 			mediaSourceId,
-			api_key: this.token,
+			...this.tokenQuery(),
 		})}`;
+	}
+
+	/**
+	 * The token for URLs the player or image loader fetch, where we can't add the
+	 * Authorization header. Jellyfin 10.11 and later accept ApiKey and, with legacy
+	 * authorization switched off (the default on new servers), ignore api_key, which
+	 * gave 401s for trickplay tiles. api_key is kept for older servers.
+	 */
+	private tokenQuery(): { ApiKey: string | null; api_key: string | null } {
+		return { ApiKey: this.token, api_key: this.token };
 	}
 
 	// ----- Playback -----
@@ -348,7 +358,7 @@ export class JellyfinApi {
 			playSessionId,
 			deviceId: this.client.deviceId,
 			tag: eTag,
-			api_key: this.token,
+			...this.tokenQuery(),
 		})}`;
 	}
 

@@ -651,6 +651,7 @@ function SeekPreview({
 							left: -tile.x * scale,
 							top: -tile.y * scale,
 						}}
+						onError={(e) => console.warn(`Trickplay tile ${tile.tileIndex} failed to load: ${JSON.stringify(e.nativeEvent?.error ?? '')}`)}
 					/>
 				</View>
 			)}

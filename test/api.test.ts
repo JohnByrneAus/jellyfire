@@ -106,11 +106,19 @@ describe('JellyfinApi', () => {
 		const api = new JellyfinApi('http://server:8096', client);
 		api.setSession('u', 'tok');
 		expect(api.directPlayUrl('item', 'src', 'sess', 'etag')).toBe(
-			'http://server:8096/Videos/item/stream?static=true&mediaSourceId=src&playSessionId=sess&deviceId=dev%201&tag=etag&api_key=tok',
+			'http://server:8096/Videos/item/stream?static=true&mediaSourceId=src&playSessionId=sess&deviceId=dev%201&tag=etag&ApiKey=tok&api_key=tok',
 		);
 		expect(api.imageUrl('item', 'Primary', { tag: 'abc', maxHeight: 300 })).toBe(
 			'http://server:8096/Items/item/Images/Primary?tag=abc&maxHeight=300&quality=90',
 		);
 		expect(api.absoluteUrl('/videos/x/stream.ts?a=1')).toBe('http://server:8096/videos/x/stream.ts?a=1');
+	});
+
+	it('puts the token in trickplay URLs as ApiKey, which new servers require', () => {
+		const api = new JellyfinApi('http://server:8096', client);
+		api.setSession('u', 'tok');
+		expect(api.trickplayTileUrl('item', 'src', 320, 2)).toBe(
+			'http://server:8096/Videos/item/Trickplay/320/2.jpg?mediaSourceId=src&ApiKey=tok&api_key=tok',
+		);
 	});
 });

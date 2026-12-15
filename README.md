@@ -20,9 +20,9 @@ checklist in progress.**
   watched and Next Up.
 - ✅ On the device: Quick Connect sign-in, H.264 and HEVC (8- and 10-bit) direct
   play in MKV and MP4, converted streams (AVI), AC3, E-AC3, DTS and TrueHD
-  audio (converted to AAC), scrubbing, pause and resume, resume points, Up
-  Next and D-pad focus. Still to test: password sign-in and trickplay
-  thumbnails.
+  audio (converted to AAC), scrubbing with trickplay thumbnails, pause and
+  resume, resume points, Up Next and D-pad focus. Still to test: password
+  sign-in.
 
 ## What it does
 
@@ -182,9 +182,9 @@ Tested on a Fire TV Stick 4K Select with Vega OS 2.1:
   events.
 - [x] Select and Play/Pause pause and resume. Vega's player sends no `pause`
   event, so the player screen keeps track of the paused state itself.
-- [ ] Trickplay thumbnails show while scrubbing. This needs trickplay images
-  generated on the server. Vega doesn't implement `overflow: 'hidden'`, which
-  the preview uses to crop one thumbnail out of a tile, so expect to fix that.
+- [x] Trickplay thumbnails show while scrubbing. New Jellyfin servers only
+  accept the token in image and stream URLs as `ApiKey`, not `api_key`, so the
+  app sends both.
 - [x] Resume works after leaving and reopening a video.
 - [x] Up Next appears at the end of an episode, and plays the next one.
 
