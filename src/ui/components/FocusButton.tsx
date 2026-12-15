@@ -1,7 +1,7 @@
 import React from 'react';
 import { ActivityIndicator, StyleSheet, Text, View } from 'react-native';
 import { Pressable } from '@amazon-devices/react-native-kepler';
-import { colors, font, space } from '../theme';
+import { colors, font, px, space } from '../theme';
 
 interface Props {
 	label: string;
@@ -54,14 +54,14 @@ export function FocusButton({
 
 const styles = StyleSheet.create({
 	button: {
-		minHeight: 60,
-		minWidth: 200,
-		borderRadius: 8,
+		minHeight: px(60),
+		minWidth: px(200),
+		borderRadius: px(8),
 		backgroundColor: colors.accentDark,
 		paddingHorizontal: space.lg,
 		justifyContent: 'center',
 		alignItems: 'center',
-		borderWidth: 3,
+		borderWidth: px(3),
 		borderColor: 'transparent',
 	},
 	secondary: { backgroundColor: colors.surfaceRaised },

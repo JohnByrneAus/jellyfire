@@ -1,6 +1,6 @@
 import React from 'react';
 import { ActivityIndicator, StyleSheet, Text, View } from 'react-native';
-import { colors, font, space } from '../theme';
+import { colors, font, px, space } from '../theme';
 import { FocusButton } from './FocusButton';
 
 export function Loading({ label }: { label?: string }) {
@@ -43,5 +43,5 @@ export function describeError(error: unknown): string {
 const styles = StyleSheet.create({
 	center: { flex: 1, justifyContent: 'center', alignItems: 'center', padding: space.xl, backgroundColor: colors.background },
 	label: { color: colors.textMuted, fontSize: font.body, marginTop: space.md },
-	error: { color: colors.danger, fontSize: font.large, textAlign: 'center', marginBottom: space.lg, maxWidth: 1100 },
+	error: { color: colors.danger, fontSize: font.large, textAlign: 'center', marginBottom: space.lg, maxWidth: px(1100) },
 });

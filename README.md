@@ -162,6 +162,12 @@ Tested on a Fire TV Stick 4K Select with Vega OS 2.1:
 - [x] Sign-in by Quick Connect works.
 - [ ] Sign-in by password works.
 - [x] Focus moves sensibly with the D-pad on every screen.
+- [x] Layout fits the screen. Vega gives apps a 960 x 540 window at 2x
+  scaling, so every size goes through `px()` in `src/ui/theme.ts`, which
+  scales the 1920 x 1080 design to the real window.
+- [ ] Sign-in fields open the keyboard only when select is pressed. On Vega a
+  focused text field opens the full-screen keyboard at once, so fields are
+  plain focusable boxes until then.
 - [x] H.264 in MKV and MP4 plays with picture and sound (hardware-decoded).
 - [x] HEVC in MKV plays, both 8-bit (Main) and 10-bit (Main 10), hardware-decoded.
 - [x] A file the device can't play directly (AVI) plays after the server

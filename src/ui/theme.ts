@@ -1,3 +1,5 @@
+import { Dimensions, PixelRatio } from 'react-native';
+
 export const colors = {
 	background: '#0d0f14',
 	surface: '#1a1d26',
@@ -14,21 +16,34 @@ export const colors = {
 	overlay: 'rgba(0, 0, 0, 0.72)',
 };
 
-/** Sizes assume the 1920 x 1080 layout used by Fire TV. */
+/**
+ * Every size in the app is written for a 1920 x 1080 screen and passed through
+ * px(), which scales it to the window the app actually gets. Vega gives apps a
+ * 960 x 540 window at 2x pixel scaling, so unscaled sizes came out twice as big.
+ */
+const DESIGN_WIDTH = 1920;
+const windowWidth = Dimensions.get('window').width;
+export const UI_SCALE = windowWidth > 0 ? windowWidth / DESIGN_WIDTH : 1;
+
+/** Converts a size in the 1920 x 1080 design to the app's real layout units. */
+export function px(size: number): number {
+	return PixelRatio.roundToNearestPixel(size * UI_SCALE);
+}
+
 export const space = {
-	xs: 6,
-	sm: 12,
-	md: 20,
-	lg: 32,
-	xl: 56,
+	xs: px(6),
+	sm: px(12),
+	md: px(20),
+	lg: px(32),
+	xl: px(56),
 	/** Gap between the screen edge and content, kept inside TV overscan. */
-	edge: 72,
+	edge: px(72),
 };
 
 export const font = {
-	small: 20,
-	body: 24,
-	large: 30,
-	title: 40,
-	hero: 56,
+	small: px(20),
+	body: px(24),
+	large: px(30),
+	title: px(40),
+	hero: px(56),
 };

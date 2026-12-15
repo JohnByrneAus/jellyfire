@@ -1,5 +1,5 @@
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import { StyleSheet, View } from 'react-native';
+import { Dimensions, PixelRatio, StyleSheet, View } from 'react-native';
 import { BackHandler } from '@amazon-devices/react-native-kepler';
 import { JellyfinApi, type ClientInfo } from './core/api';
 import { buildDeviceProfile } from './core/deviceProfile';
@@ -30,6 +30,17 @@ type Boot =
 	| { state: 'signedIn'; client: ClientInfo; session: SavedSession };
 
 export function App() {
+	useEffect(() => {
+		// Logged after startup: the device drops log lines while it's busy launching.
+		const timer = setTimeout(() => {
+			const w = Dimensions.get('window');
+			const sc = Dimensions.get('screen');
+			console.info(
+				`Display: window ${w.width}x${w.height} scale ${w.scale} fontScale ${w.fontScale}; screen ${sc.width}x${sc.height} scale ${sc.scale}; PixelRatio ${PixelRatio.get()}`,
+			);
+		}, 8000);
+		return () => clearTimeout(timer);
+	}, []);
 	const [boot, setBoot] = useState<Boot>({ state: 'loading' });
 
 	useEffect(() => {
@@ -50,7 +61,12 @@ export function App() {
 		})().catch(() => {
 			setBoot({
 				state: 'signedOut',
-				client: { clientName: 'Jellyfire', clientVersion: APP_VERSION, deviceName: 'Fire TV (Vega)', deviceId: 'vega-unknown' },
+				client: {
+					clientName: 'Jellyfire',
+					clientVersion: APP_VERSION,
+					deviceName: 'Fire TV (Vega)',
+					deviceId: 'vega-unknown',
+				},
 				lastServer: '',
 			});
 		});

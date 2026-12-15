@@ -7,7 +7,7 @@ import type { BaseItem } from '../../core/types';
 import { FocusButton } from '../components/FocusButton';
 import { describeError, ErrorView, Loading } from '../components/StatusView';
 import { useApp } from '../navigation';
-import { colors, font, space } from '../theme';
+import { colors, font, px, space } from '../theme';
 import { useAsync } from '../useAsync';
 
 export function ItemScreen({ itemId, refreshKey }: { itemId: string; refreshKey: number }) {
@@ -116,12 +116,12 @@ const styles = StyleSheet.create({
 	backdrop: { ...StyleSheet.absoluteFillObject, opacity: 0.4 },
 	shade: { ...StyleSheet.absoluteFillObject, backgroundColor: colors.background, opacity: 0.45 },
 	body: { flex: 1, flexDirection: 'row', alignItems: 'center', paddingHorizontal: space.edge },
-	poster: { width: 400, height: 600, borderRadius: 12, marginRight: space.xl },
+	poster: { width: px(400), height: px(600), borderRadius: px(12), marginRight: space.xl },
 	details: { flex: 1 },
 	title: { color: colors.text, fontSize: font.hero, fontWeight: '700' },
 	subtitle: { color: colors.text, fontSize: font.large, marginTop: space.xs },
 	meta: { color: colors.textMuted, fontSize: font.body, marginTop: space.sm },
 	watched: { color: colors.watched, fontSize: font.body, marginTop: space.sm },
-	overview: { color: colors.textMuted, fontSize: font.body, lineHeight: 36, marginTop: space.md, maxWidth: 1100 },
+	overview: { color: colors.textMuted, fontSize: font.body, lineHeight: px(36), marginTop: space.md, maxWidth: px(1100) },
 	actions: { flexDirection: 'row', flexWrap: 'wrap', gap: space.md, marginTop: space.lg },
 });

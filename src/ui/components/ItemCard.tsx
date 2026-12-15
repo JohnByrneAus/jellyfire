@@ -4,14 +4,14 @@ import { Pressable } from '@amazon-devices/react-native-kepler';
 import { cardTitles, isWatched, landscapeImage, posterImage, progressFraction, unwatchedCount } from '../../core/display';
 import type { BaseItem } from '../../core/types';
 import { useApp } from '../navigation';
-import { colors, font, space } from '../theme';
+import { colors, font, px, space } from '../theme';
 
 export type CardShape = 'poster' | 'landscape' | 'square';
 
 export const CARD_SIZES: Record<CardShape, { width: number; height: number }> = {
-	poster: { width: 220, height: 330 },
-	landscape: { width: 400, height: 225 },
-	square: { width: 260, height: 260 },
+	poster: { width: px(220), height: px(330) },
+	landscape: { width: px(400), height: px(225) },
+	square: { width: px(260), height: px(260) },
 };
 
 interface Props {
@@ -87,10 +87,10 @@ export const ItemCard = memo(ItemCardInner);
 const styles = StyleSheet.create({
 	card: { marginRight: space.md },
 	imageFrame: {
-		borderRadius: 8,
+		borderRadius: px(8),
 		overflow: 'hidden',
 		backgroundColor: colors.surface,
-		borderWidth: 4,
+		borderWidth: px(4),
 		borderColor: 'transparent',
 	},
 	focusedFrame: { borderColor: colors.focusRing, transform: [{ scale: 1.06 }] },
@@ -101,9 +101,9 @@ const styles = StyleSheet.create({
 		position: 'absolute',
 		top: space.sm,
 		right: space.sm,
-		minWidth: 36,
-		height: 36,
-		borderRadius: 18,
+		minWidth: px(36),
+		height: px(36),
+		borderRadius: px(18),
 		backgroundColor: colors.watched,
 		justifyContent: 'center',
 		alignItems: 'center',
@@ -111,9 +111,9 @@ const styles = StyleSheet.create({
 	},
 	countBadge: { backgroundColor: colors.accent },
 	badgeText: { color: colors.text, fontSize: font.small, fontWeight: '700' },
-	progressTrack: { position: 'absolute', left: 0, right: 0, bottom: 0, height: 8, backgroundColor: 'rgba(0,0,0,0.6)' },
+	progressTrack: { position: 'absolute', left: 0, right: 0, bottom: 0, height: px(8), backgroundColor: 'rgba(0,0,0,0.6)' },
 	progressFill: { height: '100%', backgroundColor: colors.progress },
 	title: { color: colors.textMuted, fontSize: font.body, marginTop: space.sm },
 	focusedText: { color: colors.text, fontWeight: '600' },
-	subtitle: { color: colors.textFaint, fontSize: font.small, marginTop: 2 },
+	subtitle: { color: colors.textFaint, fontSize: font.small, marginTop: px(2) },
 });

@@ -1,7 +1,7 @@
 import React from 'react';
 import { FlatList, StyleSheet, Text, View } from 'react-native';
 import type { BaseItem } from '../../core/types';
-import { colors, font, space } from '../theme';
+import { colors, font, px, space } from '../theme';
 import { CARD_SIZES, type CardShape, ItemCard } from './ItemCard';
 
 interface Props {
@@ -31,7 +31,7 @@ export function ItemRow({ title, items, shape, onPress, preferredFocus }: Props)
 				)}
 				showsHorizontalScrollIndicator={false}
 				contentContainerStyle={styles.list}
-				style={{ height: size.height + 110 }}
+				style={{ height: size.height + px(110) }}
 				initialNumToRender={6}
 				windowSize={5}
 				getItemLayout={(_, index) => ({ length: size.width + space.md, offset: (size.width + space.md) * index, index })}

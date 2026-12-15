@@ -1,11 +1,12 @@
-import React, { useEffect, useRef, useState } from 'react';
+import React, { forwardRef, useEffect, useImperativeHandle, useRef, useState } from 'react';
 import { ScrollView, StyleSheet, Text, TextInput, View } from 'react-native';
+import { Pressable } from '@amazon-devices/react-native-kepler';
 import { JellyfinApi, normaliseServerAddress, type ClientInfo } from '../../core/api';
 import type { AuthenticationResult, PublicSystemInfo } from '../../core/types';
 import type { SavedSession } from '../../platform/storage';
 import { FocusButton } from '../components/FocusButton';
 import { describeError } from '../components/StatusView';
-import { colors, font, space } from '../theme';
+import { colors, font, px, space } from '../theme';
 
 interface Props {
 	client: ClientInfo;
@@ -125,6 +126,7 @@ function LoginStep({
 	const [error, setError] = useState<string | null>(null);
 	const [quickCode, setQuickCode] = useState<string | null>(null);
 	const signedIn = useRef(false);
+	const passwordField = useRef<FocusInputHandle>(null);
 	// The parent passes a new callback each render; keep the latest without restarting Quick Connect.
 	const onSignedInRef = useRef(onSignedIn);
 	onSignedInRef.current = onSignedIn;
@@ -214,10 +216,18 @@ function LoginStep({
 						label="User name"
 						value={username}
 						onChangeText={setUsername}
-						onSubmit={signIn}
+						onSubmit={() => passwordField.current?.open()}
 						preferredFocus
 					/>
-					<FocusInput label="Password" value={password} onChangeText={setPassword} onSubmit={signIn} secure />
+					<FocusInput
+						ref={passwordField}
+						label="Password"
+						value={password}
+						onChangeText={setPassword}
+						onSubmit={signIn}
+						secure
+						hint="Press select to type (leave empty if you have none)"
+					/>
 					{error && <Text style={styles.error}>{error}</Text>}
 					<View style={styles.buttons}>
 						<FocusButton label="Sign in" onPress={signIn} loading={busy} />
@@ -242,73 +252,118 @@ function LoginStep({
 	);
 }
 
-function FocusInput({
-	label,
-	value,
-	onChangeText,
-	onSubmit,
-	secure,
-	keyboardType,
-	preferredFocus,
-}: {
-	label: string;
-	value: string;
-	onChangeText: (text: string) => void;
-	onSubmit: () => void;
-	secure?: boolean;
-	keyboardType?: 'default' | 'url';
-	preferredFocus?: boolean;
-}) {
-	const [focused, setFocused] = useState(false);
+interface FocusInputHandle {
+	/** Opens the keyboard for this field, as if select had been pressed on it. */
+	open: () => void;
+}
+
+/**
+ * A text field that only opens the on-screen keyboard when select is pressed.
+ *
+ * On Vega, a focused TextInput opens the full-screen keyboard straight away
+ * (showSoftInputOnFocus is ignored), so moving onto a field, or a field having
+ * focus when the screen opens, covered the screen before the person could see
+ * what to enter. Until select is pressed this is a plain focusable box that
+ * shows the label and the current value; the TextInput only exists while typing.
+ */
+const FocusInput = forwardRef<
+	FocusInputHandle,
+	{
+		label: string;
+		value: string;
+		onChangeText: (text: string) => void;
+		/** Called when the person finishes typing with the keyboard's Done/Next key. */
+		onSubmit: () => void;
+		secure?: boolean;
+		keyboardType?: 'default' | 'url';
+		preferredFocus?: boolean;
+		/** Shown in the box while it's empty. */
+		hint?: string;
+	}
+>(function FocusInput({ label, value, onChangeText, onSubmit, secure, keyboardType, preferredFocus, hint }, ref) {
+	const [editing, setEditing] = useState(false);
+	// After the keyboard closes with Back, put focus back on this box.
+	const [refocus, setRefocus] = useState(false);
+	const submitted = useRef(false);
+
+	useImperativeHandle(ref, () => ({ open: () => setEditing(true) }), []);
+
+	const shown = value ? (secure ? '\u2022'.repeat(value.length) : value) : (hint ?? 'Press select to type');
+
 	return (
 		<View style={styles.field}>
 			<Text style={styles.label}>{label}</Text>
-			<TextInput
-				style={[styles.input, focused && styles.inputFocused]}
-				accessibilityLabel={label}
-				value={value}
-				onChangeText={onChangeText}
-				onSubmitEditing={onSubmit}
-				onFocus={() => setFocused(true)}
-				onBlur={() => setFocused(false)}
-				secureTextEntry={secure}
-				keyboardType={keyboardType ?? 'default'}
-				autoCapitalize="none"
-				autoCorrect={false}
-				// Keep the on-screen keyboard closed until the person presses select on the field.
-				showSoftInputOnFocus={false}
-				hasTVPreferredFocus={preferredFocus}
-				placeholderTextColor={colors.textFaint}
-				selectionColor={colors.accent}
-			/>
+			{editing ? (
+				<TextInput
+					style={[styles.input, styles.inputFocused]}
+					accessibilityLabel={label}
+					value={value}
+					onChangeText={onChangeText}
+					onSubmitEditing={() => {
+						submitted.current = true;
+						setEditing(false);
+						onSubmit();
+					}}
+					onBlur={() => {
+						if (!submitted.current) {
+							setRefocus(true);
+						}
+						submitted.current = false;
+						setEditing(false);
+					}}
+					autoFocus
+					secureTextEntry={secure}
+					keyboardType={keyboardType ?? 'default'}
+					autoCapitalize="none"
+					autoCorrect={false}
+					placeholderTextColor={colors.textFaint}
+					selectionColor={colors.accent}
+				/>
+			) : (
+				<Pressable
+					accessibilityRole="button"
+					accessibilityLabel={`${label}${value && !secure ? `, ${value}` : ''}. Press select to type.`}
+					onPress={() => setEditing(true)}
+					onFocus={() => setRefocus(false)}
+					hasTVPreferredFocus={preferredFocus || refocus}
+					style={({ focused }) => [styles.input, styles.inputBox, focused && styles.inputFocused]}
+				>
+					<Text style={[styles.inputText, !value && styles.inputHint]} numberOfLines={1}>
+						{shown}
+					</Text>
+				</Pressable>
+			)}
 		</View>
 	);
-}
+});
 
 const styles = StyleSheet.create({
 	screen: { flex: 1, backgroundColor: colors.background },
 	container: { flexGrow: 1, justifyContent: 'center', alignItems: 'center', padding: space.xl },
 	columns: { flexDirection: 'row', alignItems: 'flex-start' },
-	form: { width: 640 },
+	form: { width: px(640) },
 	title: { color: colors.text, fontSize: font.title, fontWeight: '700', marginBottom: space.md },
-	description: { color: colors.textMuted, fontSize: font.body, lineHeight: 34, marginBottom: space.lg },
+	description: { color: colors.textMuted, fontSize: font.body, lineHeight: px(34), marginBottom: space.lg },
 	field: { marginBottom: space.md },
 	label: { color: colors.textMuted, fontSize: font.body, marginBottom: space.xs },
 	input: {
-		height: 64,
-		borderWidth: 3,
+		height: px(64),
+		borderWidth: px(3),
 		borderColor: colors.surfaceRaised,
-		borderRadius: 8,
+		borderRadius: px(8),
 		paddingHorizontal: space.md,
 		color: colors.text,
 		backgroundColor: colors.surface,
 		fontSize: font.large,
 	},
 	inputFocused: { borderColor: colors.accent },
+	inputBox: { justifyContent: 'center' },
+	inputText: { color: colors.text, fontSize: font.large },
+	inputHint: { color: colors.textFaint },
 	error: { color: colors.danger, fontSize: font.body, marginBottom: space.md },
 	buttons: { flexDirection: 'row', marginTop: space.sm },
 	gap: { width: space.md },
-	quick: { width: 520, marginLeft: space.xl, padding: space.lg, borderRadius: 12, backgroundColor: colors.surface },
+	quick: { width: px(520), marginLeft: space.xl, padding: space.lg, borderRadius: px(12), backgroundColor: colors.surface },
 	quickTitle: { color: colors.text, fontSize: font.large, fontWeight: '600' },
-	quickCode: { color: colors.accent, fontSize: 88, fontWeight: '700', letterSpacing: 12, marginVertical: space.md },
+	quickCode: { color: colors.accent, fontSize: px(88), fontWeight: '700', letterSpacing: px(12), marginVertical: space.md },
 });

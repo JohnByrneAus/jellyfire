@@ -11,7 +11,7 @@ import { pickTrickplay, trickplayFrame } from '../../core/trickplay';
 import type { BaseItem, TrickplayInfo } from '../../core/types';
 import { describeError, ErrorView } from '../components/StatusView';
 import { useApp } from '../navigation';
-import { colors, font, space } from '../theme';
+import { colors, font, px, space } from '../theme';
 
 const TICK_MS = 100;
 const OVERLAY_MS = 4000;
@@ -631,7 +631,7 @@ function SeekPreview({
 	itemId: string;
 }) {
 	const { api } = useApp();
-	const previewWidth = 384;
+	const previewWidth = px(384);
 	const tile = trickplay ? trickplayFrame(trickplay.width, trickplay.info, target) : null;
 	const scale = tile ? previewWidth / tile.thumbWidth : 1;
 	const previewHeight = tile ? Math.round(tile.thumbHeight * scale) : 0;
@@ -702,26 +702,26 @@ const styles = StyleSheet.create({
 	title: { color: colors.text, fontSize: font.title, fontWeight: '700' },
 	subtitle: { color: colors.textMuted, fontSize: font.large, marginTop: space.xs },
 	pauseBadge: {
-		width: 140,
-		height: 140,
-		borderRadius: 70,
+		width: px(140),
+		height: px(140),
+		borderRadius: px(70),
 		backgroundColor: colors.overlay,
 		justifyContent: 'center',
 		alignItems: 'center',
 	},
-	pauseText: { color: colors.text, fontSize: 56 },
+	pauseText: { color: colors.text, fontSize: px(56) },
 	bottom: { paddingHorizontal: space.edge, paddingBottom: space.xl, paddingTop: space.lg, backgroundColor: 'rgba(0,0,0,0.55)' },
-	track: { height: 10, borderRadius: 5, backgroundColor: 'rgba(255,255,255,0.25)', overflow: 'hidden' },
+	track: { height: px(10), borderRadius: px(5), backgroundColor: 'rgba(255,255,255,0.25)', overflow: 'hidden' },
 	fill: { height: '100%', backgroundColor: colors.progress },
 	fillSeeking: { backgroundColor: colors.text },
 	times: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', marginTop: space.sm },
 	time: { color: colors.text, fontSize: font.body, fontVariant: ['tabular-nums'] },
 	hint: { color: colors.textFaint, fontSize: font.small },
-	preview: { position: 'absolute', bottom: 150, alignItems: 'center' },
+	preview: { position: 'absolute', bottom: px(150), alignItems: 'center' },
 	previewImageFrame: {
 		overflow: 'hidden',
-		borderRadius: 8,
-		borderWidth: 3,
+		borderRadius: px(8),
+		borderWidth: px(3),
 		borderColor: colors.text,
 		backgroundColor: '#000',
 		marginBottom: space.sm,
@@ -732,13 +732,13 @@ const styles = StyleSheet.create({
 		position: 'absolute',
 		right: space.edge,
 		bottom: space.xl,
-		width: 820,
+		width: px(820),
 		flexDirection: 'row',
 		backgroundColor: colors.overlay,
-		borderRadius: 12,
+		borderRadius: px(12),
 		overflow: 'hidden',
 	},
-	upNextImage: { width: 320, height: 180 },
+	upNextImage: { width: px(320), height: px(180) },
 	upNextText: { flex: 1, padding: space.md, justifyContent: 'center' },
 	upNextLabel: { color: colors.accent, fontSize: font.body, fontWeight: '600' },
 	upNextTitle: { color: colors.text, fontSize: font.large, fontWeight: '600', marginTop: space.xs },

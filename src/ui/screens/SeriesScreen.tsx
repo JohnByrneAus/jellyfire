@@ -7,7 +7,7 @@ import type { BaseItem } from '../../core/types';
 import { FocusButton } from '../components/FocusButton';
 import { describeError, ErrorView, Loading } from '../components/StatusView';
 import { useApp } from '../navigation';
-import { colors, font, space } from '../theme';
+import { colors, font, px, space } from '../theme';
 import { useAsync } from '../useAsync';
 
 interface SeriesData {
@@ -173,21 +173,21 @@ function EpisodeRow({
 
 const styles = StyleSheet.create({
 	screen: { flex: 1, backgroundColor: colors.background },
-	backdrop: { position: 'absolute', top: 0, left: 0, right: 0, height: 620, opacity: 0.35 },
-	shade: { position: 'absolute', top: 420, left: 0, right: 0, height: 200, backgroundColor: colors.background, opacity: 0.6 },
+	backdrop: { position: 'absolute', top: 0, left: 0, right: 0, height: px(620), opacity: 0.35 },
+	shade: { position: 'absolute', top: px(420), left: 0, right: 0, height: px(200), backgroundColor: colors.background, opacity: 0.6 },
 	header: { paddingHorizontal: space.edge, paddingTop: space.xl },
 	title: { color: colors.text, fontSize: font.hero, fontWeight: '700' },
 	meta: { color: colors.textMuted, fontSize: font.body, marginTop: space.xs },
 	actions: { flexDirection: 'row', alignItems: 'center', marginTop: space.md },
-	nextName: { color: colors.textMuted, fontSize: font.body, marginLeft: space.md, maxWidth: 900 },
+	nextName: { color: colors.textMuted, fontSize: font.body, marginLeft: space.md, maxWidth: px(900) },
 	seasonList: { flexGrow: 0, marginTop: space.lg },
 	seasonContent: { paddingHorizontal: space.edge },
 	seasonTab: {
 		paddingHorizontal: space.md,
 		paddingVertical: space.sm,
 		marginRight: space.sm,
-		borderRadius: 8,
-		borderWidth: 3,
+		borderRadius: px(8),
+		borderWidth: px(3),
 		borderColor: 'transparent',
 	},
 	seasonSelected: { backgroundColor: colors.surfaceRaised },
@@ -199,18 +199,18 @@ const styles = StyleSheet.create({
 		flexDirection: 'row',
 		padding: space.sm,
 		marginBottom: space.sm,
-		borderRadius: 10,
-		borderWidth: 3,
+		borderRadius: px(10),
+		borderWidth: px(3),
 		borderColor: 'transparent',
 	},
 	episodeFocused: { borderColor: colors.focusRing, backgroundColor: colors.surface },
-	thumb: { width: 288, height: 162, borderRadius: 6, overflow: 'hidden', backgroundColor: colors.surface },
+	thumb: { width: px(288), height: px(162), borderRadius: px(6), overflow: 'hidden', backgroundColor: colors.surface },
 	thumbImage: { width: '100%', height: '100%' },
-	progressTrack: { position: 'absolute', left: 0, right: 0, bottom: 0, height: 6, backgroundColor: 'rgba(0,0,0,0.6)' },
+	progressTrack: { position: 'absolute', left: 0, right: 0, bottom: 0, height: px(6), backgroundColor: 'rgba(0,0,0,0.6)' },
 	progressFill: { height: '100%', backgroundColor: colors.progress },
 	episodeText: { flex: 1, marginLeft: space.md, justifyContent: 'center' },
 	episodeTitle: { color: colors.text, fontSize: font.large, fontWeight: '600' },
 	watched: { color: colors.watched, fontSize: font.body, fontWeight: '400' },
-	episodeMeta: { color: colors.textFaint, fontSize: font.small, marginTop: 4 },
-	overview: { color: colors.textMuted, fontSize: font.small, marginTop: space.xs, lineHeight: 28 },
+	episodeMeta: { color: colors.textFaint, fontSize: font.small, marginTop: px(4) },
+	overview: { color: colors.textMuted, fontSize: font.small, marginTop: space.xs, lineHeight: px(28) },
 });
