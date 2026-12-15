@@ -13,14 +13,16 @@ checklist in progress.**
 
 - ✅ The whole app type-checks against Amazon's Vega SDK types.
 - ✅ Builds with Vega SDK 2.0.15159 and installs on the device.
-- ✅ 45 unit tests cover seeking, progress reporting, choosing how to play a
+- ✅ 46 unit tests cover seeking, progress reporting, choosing how to play a
   file, the device profile and the server API.
 - ✅ 6 integration tests pass against a real Jellyfin 12.4 server: sign-in,
   browsing, direct play, audio-only conversion, saving resume points, marking
   watched and Next Up.
-- ✅ On the device: password sign-in, H.264 direct play, converted streams
-  (AVI), and holding ◀ / ▶ to scrub. See the first-run checklist below for
-  what's still to test.
+- ✅ On the device: password sign-in, H.264 and HEVC (8- and 10-bit) direct
+  play in MKV and MP4, converted streams (AVI), AC3, E-AC3, DTS and TrueHD
+  audio (converted to AAC), scrubbing, pause and resume, resume points, Up
+  Next and D-pad focus. Still to test: Quick Connect and trickplay
+  thumbnails.
 
 ## What it does
 
@@ -159,25 +161,26 @@ Tested on a Fire TV Stick 4K Select with Vega OS 2.1:
 - [x] The app installs and opens.
 - [x] Sign-in by password works.
 - [ ] Sign-in by Quick Connect works.
-- [ ] Focus moves sensibly with the D-pad on every screen.
-- [x] H.264 plays with picture and sound. It was hardware-decoded, with AAC
-  audio. Every file so far has gone through the MP4 demuxer, so an MKV
-  demuxed as MKV is still to be seen.
+- [x] Focus moves sensibly with the D-pad on every screen.
+- [x] H.264 in MKV and MP4 plays with picture and sound (hardware-decoded).
+- [x] HEVC in MKV plays, both 8-bit (Main) and 10-bit (Main 10), hardware-decoded.
 - [x] A file the device can't play directly (AVI) plays after the server
   converts it. This needed AAC-only audio in converted streams.
-- [ ] A file with AC3 or E-AC3 audio plays directly. This is suspect: AC3 went
-  to HDMI passthrough and failed in a converted stream. If it fails here too,
-  take `ac3` and `eac3` out of `DEFAULT_AUDIO_CODECS` so the server converts
-  the audio.
-- [ ] An HEVC (x265) file plays.
-- [ ] A file with DTS or TrueHD audio plays (audio converted by the server).
+- [x] DTS 5.1 and TrueHD 5.1 play. The server converts the audio to AAC.
+- [x] AC3 5.1 and E-AC3 5.1 play. The Fire TV always sends them to HDMI as
+  passthrough, and when the TV or receiver refuses them the video doesn't
+  start. So they aren't direct played by default, and the server converts
+  their audio to AAC. With a receiver that takes Dolby Digital, use
+  `buildDeviceProfile({ extraAudioCodecs: ['ac3', 'eac3'] })`.
 - [x] Holding ◀ / ▶ scrubs and jumps on release, so the remote sends key-up
   events.
+- [x] Select and Play/Pause pause and resume. Vega's player sends no `pause`
+  event, so the player screen keeps track of the paused state itself.
 - [ ] Trickplay thumbnails show while scrubbing. This needs trickplay images
   generated on the server. Vega doesn't implement `overflow: 'hidden'`, which
   the preview uses to crop one thumbnail out of a tile, so expect to fix that.
-- [ ] Resume works after leaving and reopening a video.
-- [ ] Up Next appears at the end of an episode.
+- [x] Resume works after leaving and reopening a video.
+- [x] Up Next appears at the end of an episode, and plays the next one.
 
 ## Development
 

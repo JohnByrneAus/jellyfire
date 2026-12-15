@@ -53,12 +53,19 @@ export interface ProfileOptions {
 	maxBitrate?: number;
 	/** Extra video codecs to direct play, once tested on the device (for example 'vp9', 'av1'). */
 	extraVideoCodecs?: string[];
+	/**
+	 * Extra audio codecs to direct play. Use 'ac3' and 'eac3' only when the TV or
+	 * receiver takes Dolby Digital over HDMI: the Fire TV always sends them as
+	 * passthrough, and when the output refuses them the video doesn't start.
+	 */
+	extraAudioCodecs?: string[];
 	/** Maximum audio channels for transcoded audio. 6 keeps 5.1 surround. */
 	maxAudioChannels?: number;
 }
 
 export const DEFAULT_VIDEO_CODECS = ['h264', 'hevc'];
-export const DEFAULT_AUDIO_CODECS = ['aac', 'mp3', 'ac3', 'eac3', 'flac', 'opus', 'vorbis', 'mp2'];
+// No AC3 or E-AC3: see extraAudioCodecs. Without them the server converts only the audio, to AAC.
+export const DEFAULT_AUDIO_CODECS = ['aac', 'mp3', 'flac', 'opus', 'vorbis', 'mp2'];
 
 /** Splits a profile's comma-separated list into lower-case names. */
 function list(value: string | undefined): string[] {
@@ -103,7 +110,7 @@ export function directPlayProblem(
 export function buildDeviceProfile(options: ProfileOptions = {}): DeviceProfile {
 	const maxBitrate = options.maxBitrate ?? 120_000_000;
 	const videoCodecs = [...DEFAULT_VIDEO_CODECS, ...(options.extraVideoCodecs ?? [])].join(',');
-	const audioCodecs = DEFAULT_AUDIO_CODECS.join(',');
+	const audioCodecs = [...DEFAULT_AUDIO_CODECS, ...(options.extraAudioCodecs ?? [])].join(',');
 	const channels = String(options.maxAudioChannels ?? 6);
 
 	return {

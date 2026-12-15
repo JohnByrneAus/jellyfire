@@ -299,13 +299,19 @@ export function PlayerScreen({ itemId, startOver }: { itemId: string; startOver?
 		if (!p) {
 			return;
 		}
-		if (paused.current) {
-			p.play();
-		} else {
+		// Record the new state here rather than waiting for the player's events: on
+		// Vega, pause() doesn't send a 'pause' event, so a toggle that waited for it
+		// kept calling pause() and the video could never be resumed.
+		const nowPaused = !paused.current;
+		if (nowPaused) {
 			p.pause();
+		} else {
+			p.play();
 		}
+		paused.current = nowPaused;
+		reporter.current?.setPaused(nowPaused, currentPosition(), Date.now());
 		showOverlay();
-	}, [showOverlay]);
+	}, [currentPosition, showOverlay]);
 
 	// ----- End of video and Up Next -----
 	const handleEnded = useCallback(async () => {

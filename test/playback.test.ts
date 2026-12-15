@@ -93,11 +93,13 @@ describe('directPlayProblem', () => {
 
 	it('accepts files the device plays', () => {
 		expect(directPlayProblem(profile, source('mkv', 'h264', 'aac'))).toBeNull();
-		expect(directPlayProblem(profile, source('mp4', 'hevc', 'eac3'))).toBeNull();
+		expect(directPlayProblem(profile, source('mp4', 'hevc', 'flac'))).toBeNull();
 	});
 
 	it('names what the device cannot play', () => {
 		expect(directPlayProblem(profile, source('mkv', 'h264', 'dts'))).toBe('audio codec dts');
+		expect(directPlayProblem(profile, source('mkv', 'h264', 'ac3'))).toBe('audio codec ac3');
+		expect(directPlayProblem(profile, source('mkv', 'h264', 'eac3'))).toBe('audio codec eac3');
 		expect(directPlayProblem(profile, source('mkv', 'mpeg4', 'aac'))).toBe('video codec mpeg4');
 		expect(directPlayProblem(profile, source('avi', 'h264', 'aac'))).toBe('container avi');
 	});
@@ -108,7 +110,7 @@ describe('directPlayProblem', () => {
 			MediaStreams: [
 				{ Index: 0, Type: 'Video', Codec: 'h264' },
 				{ Index: 1, Type: 'Audio', Codec: 'truehd' },
-				{ Index: 2, Type: 'Audio', Codec: 'ac3' },
+				{ Index: 2, Type: 'Audio', Codec: 'aac' },
 			],
 		};
 		expect(directPlayProblem(profile, multi, 2)).toBeNull();
@@ -121,5 +123,12 @@ describe('buildDeviceProfile', () => {
 		// AC3 in a converted MPEG-TS stream fails to play on a Fire TV Stick 4K Select.
 		const video = buildDeviceProfile().TranscodingProfiles.find((p) => p.Type === 'Video');
 		expect(video?.AudioCodec).toBe('aac');
+	});
+
+	it('direct plays Dolby Digital only when asked to', () => {
+		const dolby = buildDeviceProfile({ extraAudioCodecs: ['ac3', 'eac3'] });
+		const mkv = { Container: 'mkv', MediaStreams: [{ Index: 0, Type: 'Video', Codec: 'h264' }, { Index: 1, Type: 'Audio', Codec: 'eac3' }] };
+		expect(directPlayProblem(dolby, mkv)).toBeNull();
+		expect(directPlayProblem(buildDeviceProfile(), mkv)).toBe('audio codec eac3');
 	});
 });
