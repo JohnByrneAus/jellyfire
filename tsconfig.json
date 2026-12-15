@@ -1,0 +1,21 @@
+{
+	"compilerOptions": {
+		"target": "esnext",
+		"module": "esnext",
+		"types": ["@amazon-devices/react-native-kepler"],
+		"lib": ["es2022"],
+		"jsx": "react-native",
+		"noEmit": true,
+		"isolatedModules": true,
+		"strict": true,
+		"noUnusedLocals": true,
+		"noUnusedParameters": true,
+		"moduleResolution": "bundler",
+		"resolveJsonModule": true,
+		"allowSyntheticDefaultImports": true,
+		"esModuleInterop": true,
+		"skipLibCheck": true
+	},
+	"include": ["src", "test", "index.js"],
+	"exclude": ["**/node_modules/**"]
+}

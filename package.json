@@ -1,0 +1,45 @@
+{
+	"name": "jellyfin-vega-client",
+	"version": "0.1.0",
+	"private": true,
+	"description": "A native Jellyfin client for Fire TV devices running Vega OS",
+	"scripts": {
+		"build:debug": "react-native build-vega --build-type Debug",
+		"build:release": "react-native build-vega --build-type Release",
+		"start": "react-native start",
+		"typecheck": "tsc --noEmit",
+		"test": "vitest run",
+		"check": "npm run typecheck && npm test",
+		"clean": "rm -rf node_modules buildinfo.json dist build"
+	},
+	"overrides": {
+		"react": "19.2.0",
+		"react-native": "0.83.0"
+	},
+	"dependencies": {
+		"@amazon-devices/react-native-async-storage__async-storage": "2.1.9000000002",
+		"@amazon-devices/react-native-kepler": "4.0.2",
+		"@amazon-devices/react-native-w3cmedia": "2.3.5",
+		"react": "19.2.0",
+		"react-native": "0.83.0"
+	},
+	"devDependencies": {
+		"@amazon-devices/kepler-cli-platform": "0.22.14",
+		"@react-native-community/cli": "20.2.0",
+		"@react-native/babel-preset": "0.83.0",
+		"@react-native/metro-config": "0.83.0",
+		"@types/react": "^19.2.0",
+		"typescript": "5.9.3",
+		"vitest": "3.2.4"
+	},
+	"engines": {
+		"node": ">=22.14.0"
+	},
+	"kepler": {
+		"projectType": "application",
+		"appName": "Jellyfin Client",
+		"targets": [
+			"tv"
+		]
+	}
+}

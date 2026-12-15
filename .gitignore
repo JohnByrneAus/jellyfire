@@ -1,0 +1,11 @@
+node_modules
+dist
+build
+buildinfo.json
+coverage
+.tmp
+.DS_Store
+.idea
+.vscode
+*.swp
+npm-debug.log
