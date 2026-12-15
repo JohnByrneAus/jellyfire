@@ -11,6 +11,7 @@ interface Props {
 	loading?: boolean;
 	hasTVPreferredFocus?: boolean;
 	onFocus?: () => void;
+	onBlur?: () => void;
 }
 
 export function FocusButton({
@@ -21,6 +22,7 @@ export function FocusButton({
 	loading = false,
 	hasTVPreferredFocus,
 	onFocus,
+	onBlur,
 }: Props) {
 	const isDisabled = disabled || loading;
 	return (
@@ -31,6 +33,7 @@ export function FocusButton({
 			disabled={isDisabled}
 			onPress={onPress}
 			onFocus={onFocus}
+			onBlur={onBlur}
 			hasTVPreferredFocus={hasTVPreferredFocus}
 			style={({ focused }) => [
 				styles.button,

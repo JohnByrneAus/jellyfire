@@ -114,7 +114,7 @@ export function buildDeviceProfile(options: ProfileOptions = {}): DeviceProfile 
 	const channels = String(options.maxAudioChannels ?? 6);
 
 	return {
-		Name: 'Jellyfin Client for Vega',
+		Name: 'Jellyfire',
 		MaxStreamingBitrate: maxBitrate,
 		MaxStaticBitrate: maxBitrate,
 		MusicStreamingTranscodingBitrate: 384_000,

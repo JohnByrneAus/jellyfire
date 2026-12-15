@@ -21,7 +21,7 @@ const password = process.env.JELLYFIN_TEST_PASSWORD ?? '';
 
 describe.skipIf(!url)('against a real Jellyfin server', () => {
 	const api = new JellyfinApi(url ?? '', {
-		clientName: 'Jellyfin Client for Vega (tests)',
+		clientName: 'Jellyfire (tests)',
 		clientVersion: '0.1.0',
 		deviceName: 'Integration test',
 		deviceId: `test-${Date.now()}`,

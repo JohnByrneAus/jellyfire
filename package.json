@@ -37,7 +37,7 @@
 	},
 	"kepler": {
 		"projectType": "application",
-		"appName": "Jellyfin Client",
+		"appName": "Jellyfire",
 		"targets": [
 			"tv"
 		]

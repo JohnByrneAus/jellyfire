@@ -1,4 +1,4 @@
-# Jellyfin Client for Vega
+# Jellyfire
 
 A native Jellyfin client for Fire TV devices that run **Vega OS** (such as the
 Fire TV Stick 4K Select), where the official Android TV app can't be installed.
@@ -18,10 +18,10 @@ checklist in progress.**
 - ✅ 6 integration tests pass against a real Jellyfin 12.4 server: sign-in,
   browsing, direct play, audio-only conversion, saving resume points, marking
   watched and Next Up.
-- ✅ On the device: password sign-in, H.264 and HEVC (8- and 10-bit) direct
+- ✅ On the device: Quick Connect sign-in, H.264 and HEVC (8- and 10-bit) direct
   play in MKV and MP4, converted streams (AVI), AC3, E-AC3, DTS and TrueHD
   audio (converted to AAC), scrubbing, pause and resume, resume points, Up
-  Next and D-pad focus. Still to test: Quick Connect and trickplay
+  Next and D-pad focus. Still to test: password sign-in and trickplay
   thumbnails.
 
 ## What it does
@@ -159,8 +159,8 @@ These are the things that couldn't be tested without a device:
 Tested on a Fire TV Stick 4K Select with Vega OS 2.1:
 
 - [x] The app installs and opens.
-- [x] Sign-in by password works.
-- [ ] Sign-in by Quick Connect works.
+- [x] Sign-in by Quick Connect works.
+- [ ] Sign-in by password works.
 - [x] Focus moves sensibly with the D-pad on every screen.
 - [x] H.264 in MKV and MP4 plays with picture and sound (hardware-decoded).
 - [x] HEVC in MKV plays, both 8-bit (Main) and 10-bit (Main 10), hardware-decoded.
@@ -188,6 +188,13 @@ Tested on a Fire TV Stick 4K Select with Vega OS 2.1:
 npm install
 npm run check        # type-check and unit tests
 npm start            # Metro server for development builds
+```
+
+The app icon, a bowl of jelly on fire, is drawn in `assets/image/icon.svg`.
+After changing it, render the PNG the package uses:
+
+```bash
+rsvg-convert -w 512 -h 512 assets/image/icon.svg -o assets/image/icon.png
 ```
 
 Integration tests run against a real server when these are set:

@@ -1,4 +1,4 @@
-import React, { useCallback } from 'react';
+import React, { useCallback, useEffect, useRef, useState } from 'react';
 import { ScrollView, StyleSheet, Text, View } from 'react-native';
 import type { BaseItem } from '../../core/types';
 import { FocusButton } from '../components/FocusButton';
@@ -61,6 +61,8 @@ export function HomeScreen({ refreshKey }: { refreshKey: number }) {
 			<View style={styles.header}>
 				<Text style={styles.heading}>{serverName ?? 'Jellyfin'}</Text>
 				<Text style={styles.user}>Signed in as {userName}</Text>
+				<View style={styles.spacer} />
+				<SignOutButton onSignOut={signOut} />
 			</View>
 			<ItemRow
 				title="Continue Watching"
@@ -92,18 +94,56 @@ export function HomeScreen({ refreshKey }: { refreshKey: number }) {
 					onPress={open}
 				/>
 			))}
-			<View style={styles.footer}>
-				<FocusButton label="Sign out" variant="secondary" onPress={signOut} />
-			</View>
 		</ScrollView>
+	);
+}
+
+/** How long "Select again to sign out" waits for the second press. */
+const CONFIRM_MS = 5000;
+
+/**
+ * Sits at the top of Home, one press of ▲ above the first row. Signing out by
+ * accident means signing in again with Quick Connect or a password, so the
+ * first press only asks for a second one.
+ */
+function SignOutButton({ onSignOut }: { onSignOut: () => void }) {
+	const [confirming, setConfirming] = useState(false);
+	const timer = useRef<ReturnType<typeof setTimeout> | null>(null);
+
+	const reset = useCallback(() => {
+		if (timer.current) {
+			clearTimeout(timer.current);
+			timer.current = null;
+		}
+		setConfirming(false);
+	}, []);
+	useEffect(() => reset, [reset]);
+
+	const onPress = useCallback(() => {
+		if (confirming) {
+			reset();
+			onSignOut();
+			return;
+		}
+		setConfirming(true);
+		timer.current = setTimeout(reset, CONFIRM_MS);
+	}, [confirming, onSignOut, reset]);
+
+	return (
+		<FocusButton
+			label={confirming ? 'Select again to sign out' : 'Sign out'}
+			variant="secondary"
+			onPress={onPress}
+			onBlur={reset}
+		/>
 	);
 }
 
 const styles = StyleSheet.create({
 	screen: { flex: 1, backgroundColor: colors.background },
 	content: { paddingTop: space.lg, paddingBottom: space.xl },
-	header: { flexDirection: 'row', alignItems: 'baseline', marginHorizontal: space.edge, marginBottom: space.md },
+	header: { flexDirection: 'row', alignItems: 'center', marginHorizontal: space.edge, marginBottom: space.md },
+	spacer: { flex: 1 },
 	heading: { color: colors.text, fontSize: font.title, fontWeight: '700' },
 	user: { color: colors.textFaint, fontSize: font.body, marginLeft: space.md },
-	footer: { flexDirection: 'row', marginHorizontal: space.edge, marginTop: space.lg },
 });

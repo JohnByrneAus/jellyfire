@@ -1,7 +1,7 @@
 schema-version = 1
 
 [package]
-title = "Jellyfin Client"
+title = "Jellyfire"
 version = "0.1.0"
 id = "io.github.johnbyrneaus.jellyfinclient"
 icon = "@image/icon.png"

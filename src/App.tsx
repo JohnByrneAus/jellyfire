@@ -36,7 +36,7 @@ export function App() {
 		(async () => {
 			const deviceId = await storage.getDeviceId();
 			const client: ClientInfo = {
-				clientName: 'Jellyfin Client for Vega',
+				clientName: 'Jellyfire',
 				clientVersion: APP_VERSION,
 				deviceName: 'Fire TV (Vega)',
 				deviceId,
@@ -50,7 +50,7 @@ export function App() {
 		})().catch(() => {
 			setBoot({
 				state: 'signedOut',
-				client: { clientName: 'Jellyfin Client for Vega', clientVersion: APP_VERSION, deviceName: 'Fire TV (Vega)', deviceId: 'vega-unknown' },
+				client: { clientName: 'Jellyfire', clientVersion: APP_VERSION, deviceName: 'Fire TV (Vega)', deviceId: 'vega-unknown' },
 				lastServer: '',
 			});
 		});
