@@ -1,7 +1,7 @@
 import React, { forwardRef, useEffect, useImperativeHandle, useRef, useState } from 'react';
 import { ScrollView, StyleSheet, Text, TextInput, View } from 'react-native';
 import { Pressable } from '@amazon-devices/react-native-kepler';
-import { JellyfinApi, normaliseServerAddress, type ClientInfo } from '../../core/api';
+import { JellyfinApi, serverAddressCandidates, type ClientInfo } from '../../core/api';
 import type { AuthenticationResult, PublicSystemInfo } from '../../core/types';
 import type { SavedSession } from '../../platform/storage';
 import { FocusButton } from '../components/FocusButton';
@@ -12,6 +12,25 @@ interface Props {
 	client: ClientInfo;
 	initialServer: string;
 	onSignedIn: (session: SavedSession) => void;
+}
+
+/** How long to wait for each address tried when connecting. */
+const CONNECT_TIMEOUT_MS = 6000;
+
+function withTimeout<T>(promise: Promise<T>, ms: number): Promise<T> {
+	return new Promise<T>((resolve, reject) => {
+		const timer = setTimeout(() => reject(new Error('The server took too long to answer.')), ms);
+		promise.then(
+			(value) => {
+				clearTimeout(timer);
+				resolve(value);
+			},
+			(cause) => {
+				clearTimeout(timer);
+				reject(cause);
+			},
+		);
+	});
 }
 
 type Step = { name: 'server' } | { name: 'login'; api: JellyfinApi; info: PublicSystemInfo };
@@ -60,22 +79,31 @@ function ServerStep({
 	const [error, setError] = useState<string | null>(null);
 
 	async function connect() {
-		const url = normaliseServerAddress(address);
-		if (!url) {
+		const candidates = serverAddressCandidates(address);
+		if (candidates.length === 0) {
 			setError('Enter your server address, for example 192.168.1.20:8096.');
 			return;
 		}
 		setBusy(true);
 		setError(null);
+		let firstError: unknown = null;
 		try {
-			const api = new JellyfinApi(url, client);
-			const info = await api.getPublicSystemInfo();
-			if (!info?.Id) {
-				throw new Error("That address answered, but it doesn't look like a Jellyfin server.");
+			// Try the likely addresses in turn (https:// first for a domain name, port 8096 for a
+			// local address) and use the first one that answers as a Jellyfin server.
+			for (const url of candidates) {
+				try {
+					const api = new JellyfinApi(url, client);
+					const info = await withTimeout(api.getPublicSystemInfo(), CONNECT_TIMEOUT_MS);
+					if (info?.Id) {
+						onConnected(api, info);
+						return;
+					}
+					firstError ??= new Error("That address answered, but it doesn't look like a Jellyfin server.");
+				} catch (cause) {
+					firstError ??= cause;
+				}
 			}
-			onConnected(api, info);
-		} catch (cause) {
-			setError(describeError(cause));
+			setError(describeError(firstError));
 		} finally {
 			setBusy(false);
 		}
@@ -88,8 +116,8 @@ function ServerStep({
 					Connect to your Jellyfin server
 				</Text>
 				<Text style={styles.description}>
-					Enter the address you use to reach Jellyfin, such as 192.168.1.20 or jellyfin.example.com. Port 8096 is
-					added if you leave it out.
+					Enter the address you use to reach Jellyfin, such as 192.168.1.20 or jellyfin.example.com. You can
+					leave out http:// and the port: Jellyfire tries the usual ones.
 				</Text>
 				<FocusInput
 					label="Server address"

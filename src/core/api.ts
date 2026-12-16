@@ -47,26 +47,46 @@ export function buildQuery(params: Record<string, QueryValue>): string {
 }
 
 /**
- * Normalises what a person types into a server address: adds http:// when no
- * scheme is given and strips trailing slashes. Port 8096 is Jellyfin's default
- * HTTP port, so it is added when the address has no port and no scheme.
+ * The addresses to try for what a person types as their server, best first.
+ *
+ * - With a scheme (http:// or https://), exactly that.
+ * - With a port, http:// then https:// on that port.
+ * - A local address (an IP, localhost, a name without dots, or .local, .lan,
+ *   .home, .internal) is usually plain Jellyfin on port 8096.
+ * - A domain name is usually behind a reverse proxy with HTTPS, such as
+ *   demo.jellyfin.org/stable, so https:// comes first.
+ *
+ * Trailing slashes are removed; a path (for a server under /jellyfin) is kept.
  */
-export function normaliseServerAddress(input: string): string {
-	let address = input.trim();
+export function serverAddressCandidates(input: string): string[] {
+	const address = input.trim().replace(/\/+$/, '');
 	if (!address) {
-		return '';
+		return [];
 	}
-	address = address.replace(/\/+$/, '');
 	if (/^https?:\/\//i.test(address)) {
-		return address;
+		return [address];
 	}
 	const slash = address.indexOf('/');
-	let host = slash === -1 ? address : address.slice(0, slash);
+	const host = slash === -1 ? address : address.slice(0, slash);
 	const path = slash === -1 ? '' : address.slice(slash);
-	if (!/:\d+$/.test(host)) {
-		host = `${host}:8096`;
+	if (/:\d+$/.test(host)) {
+		return [`http://${host}${path}`, `https://${host}${path}`];
 	}
-	return `http://${host}${path}`;
+	const name = host.toLowerCase();
+	const local =
+		/^\d{1,3}(\.\d{1,3}){3}$/.test(name) ||
+		name === 'localhost' ||
+		!name.includes('.') ||
+		/\.(local|lan|home|internal)$/.test(name);
+	if (local) {
+		return [`http://${host}:8096${path}`, `http://${host}${path}`];
+	}
+	return [`https://${host}${path}`, `http://${host}:8096${path}`, `http://${host}${path}`];
+}
+
+/** The most likely address for what a person types; see serverAddressCandidates. */
+export function normaliseServerAddress(input: string): string {
+	return serverAddressCandidates(input)[0] ?? '';
 }
 
 /** Fields requested for every item list, so cards can show progress and watched state. */

@@ -1,0 +1,116 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1024" height="500" viewBox="0 0 1024 500">
+  <title>Jellyfire</title>
+  <defs>
+    <radialGradient id="wideBg" cx="50%" cy="40%" r="75%">
+      <stop offset="0" stop-color="#3a1a4a"/><stop offset="1" stop-color="#120a1c"/>
+    </radialGradient>
+    <radialGradient id="wideGlow" cx="50%" cy="50%" r="50%">
+      <stop offset="0" stop-color="#ff8a1f" stop-opacity="0.45"/><stop offset="1" stop-color="#ff8a1f" stop-opacity="0"/>
+    </radialGradient>
+  </defs>
+  <rect width="1024" height="500" fill="url(#wideBg)"/>
+  <circle cx="250.0" cy="250.0" r="300.0" fill="url(#wideGlow)"/>
+  <defs>
+    <radialGradient id="bg" cx="50%" cy="38%" r="70%">
+      <stop offset="0" stop-color="#3a1a4a"/>
+      <stop offset="1" stop-color="#120a1c"/>
+    </radialGradient>
+    <radialGradient id="glow" cx="50%" cy="50%" r="50%">
+      <stop offset="0" stop-color="#ff8a1f" stop-opacity="0.55"/>
+      <stop offset="1" stop-color="#ff8a1f" stop-opacity="0"/>
+    </radialGradient>
+    <linearGradient id="flameOuter" x1="0" y1="1" x2="0" y2="0">
+      <stop offset="0" stop-color="#ff3d00"/>
+      <stop offset="0.6" stop-color="#ff7a00"/>
+      <stop offset="1" stop-color="#ffb300"/>
+    </linearGradient>
+    <linearGradient id="flameMid" x1="0" y1="1" x2="0" y2="0">
+      <stop offset="0" stop-color="#ff9100"/>
+      <stop offset="1" stop-color="#ffd54f"/>
+    </linearGradient>
+    <linearGradient id="flameCore" x1="0" y1="1" x2="0" y2="0">
+      <stop offset="0" stop-color="#fff3c4"/>
+      <stop offset="1" stop-color="#ffe082"/>
+    </linearGradient>
+    <linearGradient id="jelly" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0" stop-color="#ff4f7b"/>
+      <stop offset="0.55" stop-color="#e0144c"/>
+      <stop offset="1" stop-color="#9c0a36"/>
+    </linearGradient>
+    <linearGradient id="bowl" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0" stop-color="#e8f4ff"/>
+      <stop offset="1" stop-color="#9fb8d6"/>
+    </linearGradient>
+    <linearGradient id="bowlInside" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0" stop-color="#7d93b3"/>
+      <stop offset="1" stop-color="#b9cbe2"/>
+    </linearGradient>
+  </defs>
+  <g transform="translate(50 50.0) scale(0.78125)">
+
+  <!-- Flames, rising from the top of the jelly -->
+  <path fill="url(#flameOuter)" d="M256 52
+    C 276 104, 336 120, 330 182
+    C 352 168, 360 146, 356 124
+    C 392 160, 404 214, 380 262
+    L 132 262
+    C 108 214, 120 166, 152 136
+    C 150 160, 160 178, 178 186
+    C 168 132, 226 112, 256 52 Z"/>
+  <path fill="url(#flameMid)" d="M256 110
+    C 270 146, 312 160, 306 208
+    C 322 198, 328 184, 326 170
+    C 346 196, 348 232, 334 262
+    L 178 262
+    C 164 232, 168 202, 186 184
+    C 188 202, 196 212, 208 216
+    C 204 176, 240 156, 256 110 Z"/>
+  <path fill="url(#flameCore)" d="M256 170
+    C 266 196, 292 206, 288 236
+    C 288 250, 280 262, 270 262
+    L 242 262
+    C 230 262, 222 250, 224 236
+    C 226 214, 248 202, 256 170 Z"/>
+
+  <!-- Inside of the bowl, seen past the rim -->
+  <ellipse cx="256" cy="330" rx="184" ry="30" fill="url(#bowlInside)"/>
+
+  <!-- The jelly: a moulded dome with fluted sides, sitting in the bowl -->
+  <path fill="url(#jelly)" d="M112 336
+    C 108 318, 116 304, 126 300
+    C 128 270, 160 246, 196 240
+    C 204 226, 226 218, 256 218
+    C 286 218, 308 226, 316 240
+    C 352 246, 384 270, 386 300
+    C 396 304, 404 318, 400 336
+    C 340 352, 172 352, 112 336 Z"/>
+  <!-- Top tier of the mould -->
+  <path fill="none" stroke="#b00d3f" stroke-width="4" opacity="0.6"
+    d="M196 240 C 230 250, 282 250, 316 240"/>
+  <!-- Flutes -->
+  <path fill="none" stroke="#ff7a9c" stroke-width="6" stroke-linecap="round" opacity="0.5"
+    d="M160 330 C 156 300, 164 272, 184 252
+       M 208 336 C 204 300, 210 270, 222 248
+       M 256 338 C 256 300, 256 272, 256 250
+       M 304 336 C 308 300, 302 270, 290 248
+       M 352 330 C 356 300, 348 272, 328 252"/>
+  <!-- Shine -->
+  <path fill="#ffffff" opacity="0.6" d="M150 300 C 150 282, 164 266, 182 258 C 172 272, 166 288, 166 304 Z"/>
+  <ellipse cx="240" cy="230" rx="18" ry="6" fill="#ffffff" opacity="0.5"/>
+
+  <!-- Bowl body and foot -->
+  <path fill="url(#bowl)" d="M70 330
+    C 76 400, 156 446, 256 446
+    C 356 446, 436 400, 442 330
+    C 400 356, 112 356, 70 330 Z"/>
+  <rect x="196" y="440" width="120" height="18" rx="9" fill="#8aa3c4"/>
+  <!-- Rim -->
+  <path fill="none" stroke="#f5fbff" stroke-width="8" stroke-linecap="round"
+    d="M70 330 C 112 356, 400 356, 442 330"/>
+  <!-- Glaze highlight -->
+  <path fill="none" stroke="#ffffff" stroke-width="9" stroke-linecap="round" opacity="0.7"
+    d="M106 362 C 124 392, 156 412, 190 422"/>
+</g>
+  <text x="470" y="263.2" font-family="Lato, 'Noto Sans', 'DejaVu Sans', sans-serif" font-weight="900" font-size="110" fill="#ffffff">Jellyfire</text>
+  <text x="470" y="332.5" font-family="Lato, 'Noto Sans', 'DejaVu Sans', sans-serif" font-size="35" fill="#d9c9e6">Your Jellyfin library, on your TV</text>
+</svg>

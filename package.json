@@ -2,10 +2,14 @@
 	"name": "jellyfin-vega-client",
 	"version": "0.1.0",
 	"private": true,
+	"license": "GPL-3.0-or-later",
 	"description": "A native Jellyfin client for Fire TV devices running Vega OS",
+	"config": {
+		"buildNumber": 1
+	},
 	"scripts": {
 		"build:debug": "react-native build-vega --build-type Debug",
-		"build:release": "react-native build-vega --build-type Release",
+		"build:release": "react-native build-vega --build-type Release --build-version $npm_package_version --build-number $npm_package_config_buildNumber",
 		"start": "react-native start",
 		"typecheck": "tsc --noEmit",
 		"test": "vitest run",

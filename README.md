@@ -6,6 +6,19 @@ Fire TV Stick 4K Select), where the official Android TV app can't be installed.
 It's built with React Native for Vega and Amazon's W3C media player. It plays
 video natively instead of showing a web page.
 
+Jellyfire is **unofficial**: it isn't made by or affiliated with the
+[Jellyfin](https://jellyfin.org) project or Amazon. You need your own Jellyfin
+server (10.9 or newer).
+
+- **Get it:** an Amazon Appstore release is being prepared. Until then, build
+  and install it yourself (see [Building and installing](#building-and-installing)),
+  which needs a computer and Developer Mode on the Fire TV.
+- **Problems or ideas:** [open an issue](https://github.com/JohnByrneAus/jellyfire/issues).
+  For playback problems, the device log helps a lot (see
+  [Reading the device log](#reading-the-device-log)).
+- **Privacy:** Jellyfire talks only to your Jellyfin server. See [PRIVACY.md](PRIVACY.md).
+- **Tested on:** a Fire TV Stick 4K Select with Vega OS 2.1 only, so far.
+
 ## Status
 
 **Version 0.1: running on a Fire TV Stick 4K Select (Vega OS 2.1). The
@@ -13,8 +26,9 @@ first-run checklist passes.**
 
 - ✅ The whole app type-checks against Amazon's Vega SDK types.
 - ✅ Builds with Vega SDK 2.0.15159 and installs on the device.
-- ✅ 59 unit tests cover seeking, progress reporting, choosing how to play a
-  file and which tracks, subtitles, the device profile and the server API.
+- ✅ 62 unit tests cover seeking, progress reporting, choosing how to play a
+  file and which tracks, subtitles, the device profile, the server API and
+  server addresses.
 - ✅ 6 integration tests pass against a real Jellyfin 12.4 server: sign-in,
   browsing, direct play, audio-only conversion, saving resume points, marking
   watched and Next Up.
@@ -250,5 +264,12 @@ doesn't keep resume points for shorter videos.
 | `src/ui/` | Screens and components for the TV. |
 | `src/ui/screens/PlayerScreen.tsx` | The player: Vega media player, remote handling, overlay, Up Next. |
 | `test/` | Unit tests, plus `integration.test.ts` for a real server. |
+| `store/` | Amazon Appstore listing text, submission checklist and images (`make-images.py` rebuilds them). |
 
 Requires Jellyfin 10.9 or newer (tested with 12.4).
+
+## Licence
+
+Jellyfire is free software under the [GNU General Public License v3.0 or
+later](LICENSE). Jellyfin is a trademark of the Jellyfin project; Fire TV and
+Vega are trademarks of Amazon.

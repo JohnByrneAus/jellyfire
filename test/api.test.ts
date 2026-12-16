@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { ApiError, buildQuery, JellyfinApi, normaliseServerAddress } from '../src/core/api';
+import { ApiError, buildQuery, JellyfinApi, normaliseServerAddress, serverAddressCandidates } from '../src/core/api';
 import { buildDeviceProfile } from '../src/core/deviceProfile';
 
 const client = { clientName: 'Test', clientVersion: '1.0', deviceName: 'Fire TV', deviceId: 'dev 1' };
@@ -21,12 +21,37 @@ describe('normaliseServerAddress', () => {
 		['192.168.1.10', 'http://192.168.1.10:8096'],
 		['192.168.1.10:8920', 'http://192.168.1.10:8920'],
 		['jellyfin.local/', 'http://jellyfin.local:8096'],
-		['media.example.com/jellyfin', 'http://media.example.com:8096/jellyfin'],
+		['media.example.com/jellyfin', 'https://media.example.com/jellyfin'],
 		['https://media.example.com/', 'https://media.example.com'],
 		['http://10.0.0.2:8096//', 'http://10.0.0.2:8096'],
 		['  ', ''],
 	])('%s -> %s', (input, expected) => {
 		expect(normaliseServerAddress(input)).toBe(expected);
+	});
+});
+
+describe('serverAddressCandidates', () => {
+	it('tries HTTPS first for a domain name, then Jellyfin\'s usual port', () => {
+		expect(serverAddressCandidates('demo.jellyfin.org/stable')).toEqual([
+			'https://demo.jellyfin.org/stable',
+			'http://demo.jellyfin.org:8096/stable',
+			'http://demo.jellyfin.org/stable',
+		]);
+	});
+
+	it('tries plain HTTP on port 8096 first for local addresses', () => {
+		expect(serverAddressCandidates('192.168.1.20')).toEqual(['http://192.168.1.20:8096', 'http://192.168.1.20']);
+		expect(serverAddressCandidates('nas')).toEqual(['http://nas:8096', 'http://nas']);
+		expect(serverAddressCandidates('jellyfin.lan')[0]).toBe('http://jellyfin.lan:8096');
+	});
+
+	it('keeps a given port or scheme', () => {
+		expect(serverAddressCandidates('media.example.com:8920')).toEqual([
+			'http://media.example.com:8920',
+			'https://media.example.com:8920',
+		]);
+		expect(serverAddressCandidates('https://media.example.com/')).toEqual(['https://media.example.com']);
+		expect(serverAddressCandidates('')).toEqual([]);
 	});
 });
 
