@@ -69,13 +69,15 @@ adb -s <serial> pull /tmp/shot.png store/images/screenshots/01-home.png
 adb -s <serial> shell 'rm /tmp/shot.png'
 ```
 
-The picture of a playing video may come out black (protected video layer), but
-the player's controls and subtitles are captured. A paused video with the seek
-preview is a good one to try.
+Video frames are captured along with the app's controls. The seek preview is
+hard to time: the capture takes a moment, so hold the button down until it's
+done.
 
-Suggested set: home screen, a film's page, a series page with episodes, the
-player with the seek preview, the subtitles and audio menu, the sign-in screen
-with Quick Connect.
+The set in `store/images/screenshots/` (taken 16 December 2026, signed in to the
+demo server): home screen, a film's page (Caminandes, an open-licensed Blender
+short), a series page, the player, and the sign-in screen with Quick Connect.
+The demo server has no videos with subtitles, so there's no screenshot of the
+subtitles menu. Pick films without famous faces or commercial cover art.
 
 ## 5. Console fields
 

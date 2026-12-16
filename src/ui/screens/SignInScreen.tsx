@@ -254,7 +254,7 @@ function LoginStep({
 						onChangeText={setPassword}
 						onSubmit={signIn}
 						secure
-						hint="Press select to type (leave empty if you have none)"
+						hint="Leave empty if you have none"
 					/>
 					{error && <Text style={styles.error}>{error}</Text>}
 					<View style={styles.buttons}>
