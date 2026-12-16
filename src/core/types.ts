@@ -46,6 +46,11 @@ export interface MediaStream {
 	DisplayTitle?: string;
 	IsDefault?: boolean;
 	IsExternal?: boolean;
+	IsForced?: boolean;
+	/** True for subtitle formats the server can send as text (SRT, ASS, WebVTT, mov_text...). */
+	IsTextSubtitleStream?: boolean;
+	/** The track's title in the file, such as "English (SDH)". */
+	Title?: string;
 	Channels?: number;
 }
 

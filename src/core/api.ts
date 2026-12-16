@@ -329,6 +329,8 @@ export class JellyfinApi {
 			maxStreamingBitrate?: number;
 			enableDirectPlay?: boolean;
 			enableDirectStream?: boolean;
+			allowAudioStreamCopy?: boolean;
+			allowVideoStreamCopy?: boolean;
 		} = {},
 	): Promise<PlaybackInfoResponse> {
 		return this.request('POST', `/Items/${encodeURIComponent(itemId)}/PlaybackInfo`, {
@@ -344,11 +346,27 @@ export class JellyfinApi {
 				EnableDirectPlay: options.enableDirectPlay ?? true,
 				EnableDirectStream: options.enableDirectStream ?? true,
 				EnableTranscoding: true,
-				AllowVideoStreamCopy: true,
-				AllowAudioStreamCopy: true,
+				AllowVideoStreamCopy: options.allowVideoStreamCopy ?? true,
+				AllowAudioStreamCopy: options.allowAudioStreamCopy ?? true,
 				AutoOpenLiveStream: true,
 			},
 		});
+	}
+
+	/**
+	 * Downloads a text subtitle track as WebVTT. The server converts SRT, ASS,
+	 * mov_text and external files to WebVTT, so the app only has to read one format.
+	 */
+	async getSubtitleVtt(itemId: string, mediaSourceId: string, streamIndex: number): Promise<string> {
+		const path = `/Videos/${encodeURIComponent(itemId)}/${encodeURIComponent(mediaSourceId)}/Subtitles/${streamIndex}/Stream.vtt`;
+		const response = await this.fetchImpl(`${this.serverUrl}${path}`, {
+			method: 'GET',
+			headers: { Authorization: this.authorizationHeader(), Accept: 'text/vtt, text/plain, */*' },
+		});
+		if (!response.ok) {
+			throw new ApiError(`GET ${path} failed with HTTP ${response.status}`, response.status);
+		}
+		return response.text();
 	}
 
 	directPlayUrl(itemId: string, mediaSourceId: string, playSessionId: string, eTag?: string): string {

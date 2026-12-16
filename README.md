@@ -8,21 +8,21 @@ video natively instead of showing a web page.
 
 ## Status
 
-**Version 0.1: running on a Fire TV Stick 4K Select (Vega OS 2.1), first-run
-checklist in progress.**
+**Version 0.1: running on a Fire TV Stick 4K Select (Vega OS 2.1). The
+first-run checklist passes.**
 
 - ✅ The whole app type-checks against Amazon's Vega SDK types.
 - ✅ Builds with Vega SDK 2.0.15159 and installs on the device.
-- ✅ 46 unit tests cover seeking, progress reporting, choosing how to play a
-  file, the device profile and the server API.
+- ✅ 59 unit tests cover seeking, progress reporting, choosing how to play a
+  file and which tracks, subtitles, the device profile and the server API.
 - ✅ 6 integration tests pass against a real Jellyfin 12.4 server: sign-in,
   browsing, direct play, audio-only conversion, saving resume points, marking
   watched and Next Up.
 - ✅ On the device: Quick Connect sign-in, H.264 and HEVC (8- and 10-bit) direct
   play in MKV and MP4, converted streams (AVI), AC3, E-AC3, DTS and TrueHD
   audio (converted to AAC), scrubbing with trickplay thumbnails, pause and
-  resume, resume points, Up Next and D-pad focus. Still to test: password
-  sign-in.
+  resume, resume points, Up Next, D-pad focus, and sign-in by password and
+  Quick Connect. The whole first-run checklist below passes.
 
 ## What it does
 
@@ -60,7 +60,9 @@ just without the picture.
 
 **Plays what the device can, converts the rest**
 - Files the Fire TV can decode are streamed as they are (H.264 or HEVC video;
-  AAC, AC3, E-AC3, FLAC, Opus, MP3 audio; in MKV, MP4, MOV or TS).
+  AAC, FLAC, Opus, MP3 audio; in MKV, MP4, MOV or TS). AC3 and E-AC3 audio is
+  converted to AAC, because the Fire TV sends it to HDMI as passthrough and the
+  video doesn't start when the TV or receiver refuses it.
 - Everything else is converted by the server into an MPEG-TS stream. Where
   possible only the audio is converted (for example DTS → AAC) and the video is
   copied, which is light on the server. Converted audio is always AAC: AC3 in a
@@ -72,17 +74,36 @@ just without the picture.
   TV and you approve it from the Jellyfin app on your phone, with no typing on
   the remote.
 
+**Subtitles and audio tracks**
+- Press ▼ during playback for the track menu: subtitles on the left (Off and
+  every track), audio on the right. The current choice has a ✓.
+- Text subtitles (SRT, WebVTT, MP4 `mov_text`, and `.srt` files next to the
+  video) are drawn by the app. The server sends them as WebVTT.
+- Styled ASS/SSA and picture subtitles (PGS, DVD) are marked "burned in": the
+  server draws them into the picture, which means converting the video.
+- Defaults follow your Jellyfin settings for subtitle mode and audio language.
+  Subtitles that would need burning in are never turned on automatically.
+- Finding or downloading subtitles is the server's job: Jellyfin reads the
+  ones in the file or next to it, and its OpenSubtitles plugin can download
+  more.
+
 ## Not done yet
 
-- **Subtitles and audio track choice.** Subtitles are switched off for now.
-  That's stage 4.
 - **Skip intro, search, music playback.** Later stages.
+- **Searching for subtitles from the player.** Jellyfin can do this with its
+  OpenSubtitles plugin; the app doesn't offer it yet.
 - **Extra codecs (VP9, AV1).** Not claimed until tested on the device. A codec
   the hardware can't decode gives a black screen instead of a conversion. They
   can be switched on in `buildDeviceProfile({ extraVideoCodecs: [...] })`.
-- **Seeking in converted streams.** This restarts the stream at the new
-  position, so it takes a second or two longer than seeking a file played
-  directly.
+- **Faster seeking in converted streams.** Seeking (or changing audio track)
+  in a stream the server converts starts a new stream. When the server copies
+  the video, the new stream begins at the keyframe before the seek point while
+  the audio starts exactly at it, and Vega's player only buffers 5 seconds: if
+  the video runs further ahead than that, the player waits for audio forever.
+  So such a stream that hasn't started after 8 seconds is asked for again with
+  the video re-encoded, which starts both in step. With subtitles on, the video
+  is re-encoded straight away, so they stay in step. HLS would avoid this, but
+  needs a JavaScript player on Vega.
 
 ## Building and installing
 
@@ -160,12 +181,13 @@ Tested on a Fire TV Stick 4K Select with Vega OS 2.1:
 
 - [x] The app installs and opens.
 - [x] Sign-in by Quick Connect works.
-- [ ] Sign-in by password works.
+- [x] Sign-in by password works, and Sign out (top right of Home) returns to
+  the sign-in screen.
 - [x] Focus moves sensibly with the D-pad on every screen.
 - [x] Layout fits the screen. Vega gives apps a 960 x 540 window at 2x
   scaling, so every size goes through `px()` in `src/ui/theme.ts`, which
   scales the 1920 x 1080 design to the real window.
-- [ ] Sign-in fields open the keyboard only when select is pressed. On Vega a
+- [x] Sign-in fields open the keyboard only when select is pressed. On Vega a
   focused text field opens the full-screen keyboard at once, so fields are
   plain focusable boxes until then.
 - [x] H.264 in MKV and MP4 plays with picture and sound (hardware-decoded).
@@ -187,6 +209,12 @@ Tested on a Fire TV Stick 4K Select with Vega OS 2.1:
   app sends both.
 - [x] Resume works after leaving and reopening a video.
 - [x] Up Next appears at the end of an episode, and plays the next one.
+- [x] Subtitles: embedded SRT in MKV, MP4 `mov_text`, external `.srt` files
+  and burned-in ASS all show, and stay in step after seeking.
+- [x] Choosing another audio track carries on playing with that track.
+- [x] Changing stream during playback (seeking a converted stream, changing
+  audio, burning in subtitles) uses a new player each time: giving a playing
+  VideoPlayer a new `src` crashed the app on Vega.
 
 ## Development
 
@@ -217,7 +245,7 @@ doesn't keep resume points for shorter videos.
 
 | Path | What's there |
 | --- | --- |
-| `src/core/` | Plain TypeScript with no React Native, unit-tested: the API client, device profile, stream choice, progress reporting, seek logic, trickplay maths. |
+| `src/core/` | Plain TypeScript with no React Native, unit-tested: the API client, device profile, stream and track choice, subtitles (WebVTT), progress reporting, seek logic, trickplay maths. |
 | `src/platform/` | Device storage (sign-in, device id). |
 | `src/ui/` | Screens and components for the TV. |
 | `src/ui/screens/PlayerScreen.tsx` | The player: Vega media player, remote handling, overlay, Up Next. |

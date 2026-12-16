@@ -1,14 +1,16 @@
 import React, { memo, useCallback, useEffect, useRef, useState } from 'react';
-import { ActivityIndicator, Image, StyleSheet, Text, useWindowDimensions, View } from 'react-native';
+import { ActivityIndicator, Image, ScrollView, StyleSheet, Text, useWindowDimensions, View } from 'react-native';
 import { BackHandler, useTVEventHandler, type HWEvent } from '@amazon-devices/react-native-kepler';
 import { KeplerVideoSurfaceView, VideoPlayer } from '@amazon-devices/react-native-w3cmedia';
 import { cardTitles, findNextEpisode } from '../../core/display';
 import { resumePositionSeconds, startPlayback, type PlaybackSession } from '../../core/playback';
 import { ProgressReporter, type ReporterSession } from '../../core/progressReporter';
 import { SeekController, type SeekDirection, type SeekSnapshot } from '../../core/seek';
+import { audioTracks, cueTextAt, parseVtt, subtitleTracks, type Cue, type Track } from '../../core/subtitles';
 import { formatClock } from '../../core/time';
 import { pickTrickplay, trickplayFrame } from '../../core/trickplay';
 import type { BaseItem, TrickplayInfo } from '../../core/types';
+import { FocusButton } from '../components/FocusButton';
 import { describeError, ErrorView } from '../components/StatusView';
 import { useApp } from '../navigation';
 import { colors, font, px, space } from '../theme';
@@ -18,6 +20,8 @@ const OVERLAY_MS = 4000;
 const UP_NEXT_MS = 10_000;
 /** How long a stream may take to start, including the server starting a conversion. */
 const START_TIMEOUT_MS = 45_000;
+/** How long a stream that starts part-way through may take before it's retried with the video re-encoded. */
+const STALL_MS = 8000;
 /** Ignore repeated key-downs for the same key within this window (remotes repeat while held). */
 const KEY_REPEAT_MS = 1000;
 
@@ -27,6 +31,8 @@ interface Frame {
 	paused: boolean;
 	buffering: boolean;
 	seek: SeekSnapshot;
+	/** The subtitle text to show now, or ''. */
+	caption: string;
 }
 
 const IDLE_SEEK: SeekSnapshot = { active: false, target: 0, scrubbing: false, rate: 0, direction: 0 };
@@ -46,12 +52,32 @@ export function PlayerScreen({ itemId, startOver }: { itemId: string; startOver?
 
 	const [item, setItem] = useState<BaseItem | null>(null);
 	const [error, setError] = useState<string | null>(null);
-	const [frame, setFrame] = useState<Frame>({ position: 0, duration: 0, paused: false, buffering: true, seek: IDLE_SEEK });
+	const [frame, setFrame] = useState<Frame>({
+		position: 0,
+		duration: 0,
+		paused: false,
+		buffering: true,
+		seek: IDLE_SEEK,
+		caption: '',
+	});
 	const [overlayVisible, setOverlayVisible] = useState(true);
 	const [upNext, setUpNext] = useState<{ item: BaseItem; deadline: number } | null>(null);
-	const [trickplay, setTrickplay] = useState<{ width: number; info: TrickplayInfo; mediaSourceId: string } | null>(null);
+	const [trickplay, setTrickplay] = useState<{ width: number; info: TrickplayInfo; mediaSourceId: string } | null>(
+		null,
+	);
+
+	const [tracks, setTracks] = useState<{ audio: Track[]; subtitles: Track[] }>({ audio: [], subtitles: [] });
+	const [audioChoice, setAudioChoice] = useState<number | undefined>(undefined);
+	const [subtitleChoice, setSubtitleChoice] = useState<number | null>(null);
+	const [menuOpen, setMenuOpen] = useState(false);
 
 	const player = useRef<VideoPlayer | null>(null);
+	/** What the server is asked for when a stream (re)starts: the audio track and any burned-in subtitle. */
+	const choice = useRef<{ audio?: number; burn?: number }>({});
+	/** Cues of the subtitle track the app is drawing; empty when none. */
+	const cues = useRef<Cue[]>([]);
+	const subtitleRequest = useRef(0);
+	const menuOpenRef = useRef(false);
 	const session = useRef<PlaybackSession | null>(null);
 	const reporter = useRef<ProgressReporter | null>(null);
 	const itemRef = useRef<BaseItem | null>(null);
@@ -111,29 +137,167 @@ export function PlayerScreen({ itemId, startOver }: { itemId: string; startOver?
 		setOverlayVisible(false);
 	}, []);
 
-	const loadSource = useCallback((next: PlaybackSession) => {
-		const p = player.current;
-		if (!p) {
-			return;
+	const loadSource = useCallback(
+		(next: PlaybackSession) => {
+			const p = player.current;
+			if (!p) {
+				return;
+			}
+			session.current = next;
+			if (next.initialSeekSeconds > 0) {
+				seekingTo.current = next.initialSeekSeconds;
+			} else if (next.seekRestartsStream && next.streamOffsetSeconds > 0) {
+				seekingTo.current = next.streamOffsetSeconds;
+			}
+			streamStarted.current = false;
+			buffering.current = true;
+			clearStartWatchdog();
+			startWatchdog.current = setTimeout(() => {
+				startWatchdog.current = null;
+				setError("The video didn't start. The server may be unreachable, or this device may not support the file.");
+			}, START_TIMEOUT_MS);
+			p.src = next.url;
+			p.play();
+		},
+		[clearStartWatchdog],
+	);
+
+	/** Downloads a text subtitle track as WebVTT and starts drawing it. */
+	const loadSubtitle = useCallback(
+		async (index: number) => {
+			const s = session.current;
+			if (!s) {
+				return;
+			}
+			const request = ++subtitleRequest.current;
+			setSubtitleChoice(index);
+			cues.current = [];
+			try {
+				const vtt = await api.getSubtitleVtt(s.itemId, s.mediaSource.Id, index);
+				if (request === subtitleRequest.current) {
+					cues.current = parseVtt(vtt);
+				}
+			} catch (cause) {
+				console.warn(`Subtitle track ${index} failed to load`, cause);
+			}
+		},
+		[api],
+	);
+
+	/** Listeners added to each player, so they can be removed when it's shut down. */
+	const playerListeners = useRef(new WeakMap<VideoPlayer, [string, () => void][]>());
+	/** Bumped by each stream restart, so an older restart that finishes late gives way. */
+	const restartGeneration = useRef(0);
+	/** False from loading a stream until it first plays. */
+	const streamStarted = useRef(false);
+	/** Retries a stalled part-way stream with the video re-encoded; see watchForStall. */
+	const stallTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
+	const leftScreen = useRef(false);
+
+	/**
+	 * Makes a player and listens to it. Every stream gets a new player: on Vega,
+	 * giving a playing VideoPlayer a new src (to seek in a converted stream, change
+	 * audio track or burn in subtitles) crashed the app.
+	 */
+	const createPlayer = useCallback(async (): Promise<VideoPlayer> => {
+		const p = new VideoPlayer();
+		await p.initialize();
+		const listeners: [string, () => void][] = [];
+		const on = (type: string, handler: () => void) => {
+			p.addEventListener(type, handler);
+			listeners.push([type, handler]);
+		};
+		on('loadedmetadata', () => {
+			const target = seekingTo.current;
+			const s = session.current;
+			if (target !== null && s && !s.seekRestartsStream) {
+				p.currentTime = target;
+			}
+		});
+		on('seeked', () => {
+			seekingTo.current = null;
+		});
+		on('waiting', () => {
+			buffering.current = true;
+		});
+		on('playing', () => {
+			clearStartWatchdog();
+			buffering.current = false;
+			paused.current = false;
+			streamStarted.current = true;
+			if (stallTimer.current) {
+				clearTimeout(stallTimer.current);
+				stallTimer.current = null;
+			}
+			const s = session.current;
+			if (s?.seekRestartsStream && seekingTo.current !== null) {
+				// A stream the server started part-way through: work out where the player's clock is
+				// on the film's timeline, so subtitles, the clock and progress match the picture.
+				const asked = seekingTo.current;
+				const clock = Number.isFinite(p.currentTime) ? p.currentTime : 0;
+				if (s.keepsVideoTimestamps) {
+					// Audio and video were both re-encoded from the requested position, so the stream starts
+					// exactly there. The clock (about 0.75 s on a Fire TV Stick 4K Select) is just how long the
+					// player took to start. Use 0 if the player reports the film's own timestamps instead.
+					s.streamOffsetSeconds = clock > 1 && Math.abs(clock - asked) < 2 ? 0 : asked;
+				} else if (clock > 0.2 && clock < 30) {
+					// Copied video starts at the keyframe before the requested position, which the app can't
+					// know, so this is an estimate: up to one keyframe interval out. Restarts with subtitles on
+					// re-encode the video instead (see restartAt), so subtitles stay in step.
+					s.streamOffsetSeconds = asked - clock;
+				}
+				console.info(
+					`Stream start: asked for ${asked.toFixed(2)}s, player clock ${clock.toFixed(2)}s, offset ${s.streamOffsetSeconds.toFixed(2)}s${s.keepsVideoTimestamps ? ' (kept timestamps)' : ''}`,
+				);
+				seekingTo.current = null;
+			}
+			const now = Date.now();
+			reporter.current?.start(currentPosition(), now);
+			reporter.current?.setPaused(false, currentPosition(), now);
+		});
+		on('pause', () => {
+			paused.current = true;
+			reporter.current?.setPaused(true, currentPosition(), Date.now());
+			showOverlay();
+		});
+		on('ended', () => {
+			handleEndedRef.current();
+		});
+		on('error', () => {
+			clearStartWatchdog();
+			const code = p.error?.code;
+			setError(
+				`Playback failed${code ? ` (error ${code})` : ''}. The video format may not be supported on this device.`,
+			);
+		});
+		playerListeners.current.set(p, listeners);
+		if (surfaceHandle.current) {
+			p.setSurfaceHandle(surfaceHandle.current);
 		}
-		session.current = next;
-		if (next.initialSeekSeconds > 0) {
-			seekingTo.current = next.initialSeekSeconds;
+		return p;
+	}, [clearStartWatchdog, currentPosition, showOverlay]);
+
+	/** Stops a player, detaches it from the video surface and frees its decoder. */
+	const destroyPlayer = useCallback(async (p: VideoPlayer) => {
+		for (const [type, handler] of playerListeners.current.get(p) ?? []) {
+			p.removeEventListener(type, handler);
 		}
-		buffering.current = true;
-		clearStartWatchdog();
-		startWatchdog.current = setTimeout(() => {
-			startWatchdog.current = null;
-			setError("The video didn't start. The server may be unreachable, or this device may not support the file.");
-		}, START_TIMEOUT_MS);
-		p.src = next.url;
-		p.play();
-	}, [clearStartWatchdog]);
+		playerListeners.current.delete(p);
+		try {
+			p.pause();
+			if (surfaceHandle.current) {
+				p.clearSurfaceHandle(surfaceHandle.current);
+			}
+		} catch {
+			// The player may already be torn down.
+		}
+		await p.deinitialize().catch(() => {});
+	}, []);
 
 	// ----- Start playback -----
 	useEffect(() => {
 		let cancelled = false;
-		const listeners: [string, () => void][] = [];
+		leftScreen.current = false;
 
 		async function init() {
 			const fullItem = await api.getItem(itemId);
@@ -149,6 +313,11 @@ export function PlayerScreen({ itemId, startOver }: { itemId: string; startOver?
 			if (cancelled) {
 				return;
 			}
+			const subtitles = subtitleTracks(first.mediaSource);
+			setTracks({ audio: audioTracks(first.mediaSource), subtitles });
+			choice.current = { audio: first.audioStreamIndex };
+			setAudioChoice(first.audioStreamIndex);
+
 			const tp = pickTrickplay(fullItem, first.mediaSource.Id, 320);
 			console.info(
 				tp
@@ -159,66 +328,23 @@ export function PlayerScreen({ itemId, startOver }: { itemId: string; startOver?
 				setTrickplay({ ...tp, mediaSourceId: first.mediaSource.Id });
 			}
 
-			const p = new VideoPlayer();
-			await p.initialize();
+			const p = await createPlayer();
 			if (cancelled) {
-				p.deinitialize().catch(() => {});
+				destroyPlayer(p);
 				return;
 			}
 			player.current = p;
 			reporter.current = new ProgressReporter(api, reporterSession(first), 10_000, (e) =>
 				console.warn('Progress report failed', e),
 			);
-
-			const on = (type: string, handler: () => void) => {
-				p.addEventListener(type, handler);
-				listeners.push([type, handler]);
-			};
-			on('loadedmetadata', () => {
-				const target = seekingTo.current;
-				const s = session.current;
-				if (target !== null && s && !s.seekRestartsStream) {
-					p.currentTime = target;
-				}
-			});
-			on('seeked', () => {
-				seekingTo.current = null;
-			});
-			on('waiting', () => {
-				buffering.current = true;
-			});
-			on('playing', () => {
-				clearStartWatchdog();
-				buffering.current = false;
-				paused.current = false;
-				// A restarted transcode starts at its offset, so the position is right once frames arrive.
-				if (session.current?.seekRestartsStream) {
-					seekingTo.current = null;
-				}
-				const now = Date.now();
-				reporter.current?.start(currentPosition(), now);
-				reporter.current?.setPaused(false, currentPosition(), now);
-			});
-			on('pause', () => {
-				paused.current = true;
-				reporter.current?.setPaused(true, currentPosition(), Date.now());
-				showOverlay();
-			});
-			on('ended', () => {
-				handleEndedRef.current();
-			});
-			on('error', () => {
-				clearStartWatchdog();
-				const code = p.error?.code;
-				setError(
-					`Playback failed${code ? ` (error ${code})` : ''}. The video format may not be supported on this device.`,
-				);
-			});
-
-			if (surfaceHandle.current) {
-				p.setSurfaceHandle(surfaceHandle.current);
-			}
 			loadSource(first);
+			watchForStallRef.current(first);
+			// The person's Jellyfin settings may turn a subtitle track on. Only tracks the app draws
+			// are turned on automatically: burning one in makes the server convert the whole video.
+			const preferred = subtitles.find((track) => track.index === first.defaultSubtitleIndex);
+			if (preferred?.drawnByApp) {
+				loadSubtitle(preferred.index);
+			}
 		}
 
 		init().catch((cause) => {
@@ -229,30 +355,115 @@ export function PlayerScreen({ itemId, startOver }: { itemId: string; startOver?
 
 		return () => {
 			cancelled = true;
+			leftScreen.current = true;
+			restartGeneration.current++;
+			if (stallTimer.current) {
+				clearTimeout(stallTimer.current);
+				stallTimer.current = null;
+			}
 			clearStartWatchdog();
 			const p = player.current;
 			const position = currentPosition();
 			// Reporting "stopped" also tells the server to end any conversion it was running for us.
 			reporter.current?.stop(position);
 			if (p) {
-				for (const [type, handler] of listeners) {
-					p.removeEventListener(type, handler);
-				}
-				try {
-					p.pause();
-					if (surfaceHandle.current) {
-						p.clearSurfaceHandle(surfaceHandle.current);
-					}
-				} catch {
-					// The player may already be torn down.
-				}
-				p.deinitialize().catch(() => {});
+				destroyPlayer(p);
 			}
 			player.current = null;
 		};
 		// Everything else is read through refs; restart only for a new item.
 		// eslint-disable-next-line react-hooks/exhaustive-deps
 	}, [itemId]);
+
+	/**
+	 * Asks the server for a new stream starting at a position, with the current
+	 * audio and burned-in subtitle choices. Used to seek in a converted stream and
+	 * to change tracks. Switching the player to the new stream closes the old
+	 * connection, which ends the old conversion.
+	 */
+	const restartAt = useCallback(
+		async (target: number, options: { reencodeVideo?: boolean } = {}) => {
+			const s = session.current;
+			const fullItem = itemRef.current;
+			if (!player.current || !s || !fullItem) {
+				return;
+			}
+			const generation = ++restartGeneration.current;
+			const stale = () => generation !== restartGeneration.current || leftScreen.current;
+			seekingTo.current = target;
+			buffering.current = true;
+			try {
+				const next = await startPlayback(api, fullItem, profile, {
+					startSeconds: target,
+					mediaSourceId: s.mediaSource.Id,
+					audioStreamIndex: choice.current.audio,
+					burnSubtitleIndex: choice.current.burn,
+					// With subtitles drawn by the app, the stream must start exactly where asked, or they
+					// run up to a keyframe interval out of step. Only re-encoding the video does that.
+					reencodeVideo: options.reencodeVideo ?? cues.current.length > 0,
+				});
+				if (stale()) {
+					return;
+				}
+				// Shut the old player down first: the decoder can only be used by one player at a time.
+				const old = player.current;
+				player.current = null;
+				clearStartWatchdog();
+				if (old) {
+					await destroyPlayer(old);
+				}
+				const fresh = await createPlayer();
+				if (stale()) {
+					destroyPlayer(fresh);
+					return;
+				}
+				player.current = fresh;
+				reporter.current?.updateSession(reporterSession(next));
+				loadSource(next);
+				watchForStallRef.current(next);
+				if (paused.current) {
+					fresh.pause();
+				}
+				reporter.current?.seeked(target, Date.now());
+			} catch (cause) {
+				if (!stale()) {
+					seekingTo.current = null;
+					setError(describeError(cause));
+				}
+			}
+		},
+		[api, profile, loadSource, clearStartWatchdog, createPlayer, destroyPlayer],
+	);
+
+	/**
+	 * When the server copies the video of a stream that starts part-way through,
+	 * the video can run up to a keyframe interval ahead of the audio, and if that's
+	 * more than the 5 seconds Vega's player buffers, it waits for audio forever. If
+	 * such a stream hasn't started after STALL_MS, ask again with the video
+	 * re-encoded, which starts both exactly in step (costlier for the server).
+	 */
+	const watchForStall = useCallback(
+		(started: PlaybackSession) => {
+			if (stallTimer.current) {
+				clearTimeout(stallTimer.current);
+				stallTimer.current = null;
+			}
+			if (!started.seekRestartsStream || started.streamOffsetSeconds <= 0 || started.keepsVideoTimestamps) {
+				return;
+			}
+			const position = started.streamOffsetSeconds;
+			stallTimer.current = setTimeout(() => {
+				stallTimer.current = null;
+				if (!streamStarted.current && session.current === started && !leftScreen.current) {
+					console.info(`Stream at ${position.toFixed(2)}s hasn't started; asking again with the video re-encoded`);
+					restartAt(position, { reencodeVideo: true });
+				}
+			}, STALL_MS);
+		},
+		[restartAt],
+	);
+	const watchForStallRef = useRef(watchForStall);
+	watchForStallRef.current = watchForStall;
 
 	// ----- Seeking -----
 	const applySeek = useCallback(
@@ -272,26 +483,64 @@ export function PlayerScreen({ itemId, startOver }: { itemId: string; startOver?
 				return;
 			}
 			// A server-side conversion can't jump, so ask for a new stream starting at the target.
-			seekingTo.current = target;
-			buffering.current = true;
-			try {
-				// Switching the player to the new stream closes the old connection, which ends the old conversion.
-				const next = await startPlayback(api, fullItem, profile, {
-					startSeconds: target,
-					mediaSourceId: s.mediaSource.Id,
-				});
-				reporter.current?.updateSession(reporterSession(next));
-				loadSource(next);
-				if (paused.current) {
-					p.pause();
-				}
-				reporter.current?.seeked(target, Date.now());
-			} catch (cause) {
-				seekingTo.current = null;
-				setError(describeError(cause));
+			await restartAt(target);
+		},
+		[restartAt],
+	);
+
+	// ----- Audio and subtitle tracks -----
+	const closeMenu = useCallback(() => {
+		menuOpenRef.current = false;
+		setMenuOpen(false);
+	}, []);
+
+	const openMenu = useCallback(() => {
+		menuOpenRef.current = true;
+		setMenuOpen(true);
+	}, []);
+
+	/** null turns subtitles off. */
+	const selectSubtitle = useCallback(
+		(index: number | null) => {
+			closeMenu();
+			const track = tracks.subtitles.find((t) => t.index === index);
+			const wasBurned = choice.current.burn !== undefined;
+			if (!track) {
+				subtitleRequest.current++;
+				cues.current = [];
+				setSubtitleChoice(null);
+				choice.current.burn = undefined;
+			} else if (track.drawnByApp) {
+				choice.current.burn = undefined;
+				loadSubtitle(track.index);
+			} else {
+				// Picture-based or styled subtitles: the server burns them into a converted stream.
+				subtitleRequest.current++;
+				cues.current = [];
+				setSubtitleChoice(track.index);
+				choice.current.burn = track.index;
+				restartAt(currentPosition());
+				return;
+			}
+			if (wasBurned) {
+				// Back to a stream without burned-in subtitles; the file may play directly again.
+				restartAt(currentPosition());
 			}
 		},
-		[api, profile, loadSource],
+		[closeMenu, currentPosition, loadSubtitle, restartAt, tracks.subtitles],
+	);
+
+	const selectAudio = useCallback(
+		(index: number) => {
+			closeMenu();
+			if (index === choice.current.audio) {
+				return;
+			}
+			choice.current.audio = index;
+			setAudioChoice(index);
+			restartAt(currentPosition());
+		},
+		[closeMenu, currentPosition, restartAt],
 	);
 
 	const togglePause = useCallback(() => {
@@ -360,7 +609,13 @@ export function PlayerScreen({ itemId, startOver }: { itemId: string; startOver?
 				playNext();
 			}
 			const snapshot = controller?.snapshot(now) ?? IDLE_SEEK;
-			if (overlayRef.current && !paused.current && !snapshot.active && now > overlayHideAt.current) {
+			if (
+				overlayRef.current &&
+				!paused.current &&
+				!snapshot.active &&
+				!menuOpenRef.current &&
+				now > overlayHideAt.current
+			) {
 				hideOverlay();
 			}
 			setFrame((previous) => {
@@ -370,6 +625,7 @@ export function PlayerScreen({ itemId, startOver }: { itemId: string; startOver?
 					paused: paused.current,
 					buffering: buffering.current,
 					seek: snapshot,
+					caption: cueTextAt(cues.current, position),
 				};
 				const changed =
 					Math.abs(previous.position - next.position) >= 0.25 ||
@@ -378,7 +634,8 @@ export function PlayerScreen({ itemId, startOver }: { itemId: string; startOver?
 					previous.buffering !== next.buffering ||
 					previous.seek.active !== next.seek.active ||
 					previous.seek.target !== next.seek.target ||
-					previous.seek.rate !== next.seek.rate;
+					previous.seek.rate !== next.seek.rate ||
+					previous.caption !== next.caption;
 				return changed ? next : previous;
 			});
 		}, TICK_MS);
@@ -394,7 +651,7 @@ export function PlayerScreen({ itemId, startOver }: { itemId: string; startOver?
 			const isDown = action === 0;
 			const isUp = action === 1;
 			const controller = seek.current;
-			if (!controller || error) {
+			if (!controller || error || menuOpenRef.current) {
 				return;
 			}
 
@@ -459,9 +716,20 @@ export function PlayerScreen({ itemId, startOver }: { itemId: string; startOver?
 					togglePause();
 					break;
 				}
-				case 'up':
 				case 'down':
 				case 'menu':
+					if (
+						!upNextRef.current &&
+						!controller.snapshot().active &&
+						(tracks.audio.length > 1 || tracks.subtitles.length > 0)
+					) {
+						showOverlay();
+						openMenu();
+					} else {
+						showOverlay();
+					}
+					break;
+				case 'up':
 				case 'info':
 					showOverlay();
 					break;
@@ -469,7 +737,7 @@ export function PlayerScreen({ itemId, startOver }: { itemId: string; startOver?
 					break;
 			}
 		},
-		[applySeek, error, playNext, showOverlay, togglePause],
+		[applySeek, error, openMenu, playNext, showOverlay, togglePause, tracks],
 	);
 
 	const handleKeyRef = useRef(handleKey);
@@ -478,6 +746,10 @@ export function PlayerScreen({ itemId, startOver }: { itemId: string; startOver?
 
 	useEffect(() => {
 		const subscription = BackHandler.addEventListener('hardwareBackPress', () => {
+			if (menuOpenRef.current) {
+				closeMenu();
+				return true;
+			}
 			if (upNextRef.current) {
 				upNextRef.current = null;
 				setUpNext(null);
@@ -496,7 +768,7 @@ export function PlayerScreen({ itemId, startOver }: { itemId: string; startOver?
 			return true;
 		});
 		return () => subscription.remove();
-	}, [error, hideOverlay, pop, showOverlay]);
+	}, [closeMenu, error, hideOverlay, pop, showOverlay]);
 
 	// ----- Surface -----
 	const onSurfaceCreated = useCallback((handle: string) => {
@@ -576,7 +848,9 @@ export function PlayerScreen({ itemId, startOver }: { itemId: string; startOver?
 							<Text style={styles.hint}>
 								{frame.seek.active
 									? 'Select to jump  ·  Back to cancel'
-									: '◀ 10s  ·  30s ▶  ·  Hold to scrub'}
+									: `◀ 10s  ·  30s ▶  ·  Hold to scrub${
+											tracks.audio.length > 1 || tracks.subtitles.length > 0 ? '  ·  ▼ Audio & subtitles' : ''
+										}`}
 							</Text>
 							<Text style={styles.time}>-{formatClock(Math.max(0, frame.duration - shownPosition))}</Text>
 						</View>
@@ -584,7 +858,89 @@ export function PlayerScreen({ itemId, startOver }: { itemId: string; startOver?
 				</View>
 			)}
 
+			{frame.caption !== '' && !upNext && (
+				<View style={[styles.captionArea, overlayVisible && styles.captionAreaRaised]} pointerEvents="none">
+					<Text style={styles.caption}>{frame.caption}</Text>
+				</View>
+			)}
+
+			{menuOpen && (
+				<TrackMenu
+					tracks={tracks}
+					audioChoice={audioChoice}
+					subtitleChoice={subtitleChoice}
+					onAudio={selectAudio}
+					onSubtitle={selectSubtitle}
+				/>
+			)}
+
 			{upNext && <UpNextCard item={upNext.item} deadline={upNext.deadline} />}
+		</View>
+	);
+}
+
+/**
+ * Audio and subtitle choices, opened with ▼ during playback. The focus engine
+ * moves between the buttons; Back closes it.
+ */
+function TrackMenu({
+	tracks,
+	audioChoice,
+	subtitleChoice,
+	onAudio,
+	onSubtitle,
+}: {
+	tracks: { audio: Track[]; subtitles: Track[] };
+	audioChoice: number | undefined;
+	subtitleChoice: number | null;
+	onAudio: (index: number) => void;
+	onSubtitle: (index: number | null) => void;
+}) {
+	const mark = (selected: boolean, label: string) => (selected ? `✓  ${label}` : label);
+	return (
+		<View style={styles.menu}>
+			<View style={styles.menuColumn}>
+				<Text style={styles.menuHeading}>Subtitles</Text>
+				<ScrollView>
+					<View style={styles.menuItem}>
+						<FocusButton
+							label={mark(subtitleChoice === null, 'Off')}
+							variant="secondary"
+							onPress={() => onSubtitle(null)}
+							hasTVPreferredFocus={subtitleChoice === null}
+						/>
+					</View>
+					{tracks.subtitles.map((track) => (
+						<View key={track.index} style={styles.menuItem}>
+							<FocusButton
+								label={mark(
+									subtitleChoice === track.index,
+									track.drawnByApp ? track.label : `${track.label} (burned in)`,
+								)}
+								variant="secondary"
+								onPress={() => onSubtitle(track.index)}
+								hasTVPreferredFocus={subtitleChoice === track.index}
+							/>
+						</View>
+					))}
+				</ScrollView>
+			</View>
+			{tracks.audio.length > 1 && (
+				<View style={styles.menuColumn}>
+					<Text style={styles.menuHeading}>Audio</Text>
+					<ScrollView>
+						{tracks.audio.map((track) => (
+							<View key={track.index} style={styles.menuItem}>
+								<FocusButton
+									label={mark(audioChoice === track.index, track.label)}
+									variant="secondary"
+									onPress={() => onAudio(track.index)}
+								/>
+							</View>
+						))}
+					</ScrollView>
+				</View>
+			)}
 		</View>
 	);
 }
@@ -651,7 +1007,11 @@ function SeekPreview({
 							left: -tile.x * scale,
 							top: -tile.y * scale,
 						}}
-						onError={(e) => console.warn(`Trickplay tile ${tile.tileIndex} failed to load: ${JSON.stringify(e.nativeEvent?.error ?? '')}`)}
+						onError={(e) =>
+							console.warn(
+								`Trickplay tile ${tile.tileIndex} failed to load: ${JSON.stringify(e.nativeEvent?.error ?? '')}`,
+							)
+						}
 					/>
 				</View>
 			)}
@@ -687,7 +1047,7 @@ function UpNextCard({ item, deadline }: { item: BaseItem; deadline: number }) {
 				<Text style={styles.upNextSeries} numberOfLines={1}>
 					{title}
 				</Text>
-				<Text style={styles.hint}>Select to play now  ·  Back to stop</Text>
+				<Text style={styles.hint}>Select to play now · Back to stop</Text>
 			</View>
 		</View>
 	);
@@ -699,7 +1059,12 @@ const styles = StyleSheet.create({
 	surfaceView: { flex: 1, zIndex: 0 },
 	center: { ...StyleSheet.absoluteFillObject, justifyContent: 'center', alignItems: 'center' },
 	overlay: { ...StyleSheet.absoluteFillObject, justifyContent: 'space-between' },
-	top: { paddingHorizontal: space.edge, paddingTop: space.lg, paddingBottom: space.xl, backgroundColor: 'rgba(0,0,0,0.55)' },
+	top: {
+		paddingHorizontal: space.edge,
+		paddingTop: space.lg,
+		paddingBottom: space.xl,
+		backgroundColor: 'rgba(0,0,0,0.55)',
+	},
 	title: { color: colors.text, fontSize: font.title, fontWeight: '700' },
 	subtitle: { color: colors.textMuted, fontSize: font.large, marginTop: space.xs },
 	pauseBadge: {
@@ -711,7 +1076,12 @@ const styles = StyleSheet.create({
 		alignItems: 'center',
 	},
 	pauseText: { color: colors.text, fontSize: px(56) },
-	bottom: { paddingHorizontal: space.edge, paddingBottom: space.xl, paddingTop: space.lg, backgroundColor: 'rgba(0,0,0,0.55)' },
+	bottom: {
+		paddingHorizontal: space.edge,
+		paddingBottom: space.xl,
+		paddingTop: space.lg,
+		backgroundColor: 'rgba(0,0,0,0.55)',
+	},
 	track: { height: px(10), borderRadius: px(5), backgroundColor: 'rgba(255,255,255,0.25)', overflow: 'hidden' },
 	fill: { height: '100%', backgroundColor: colors.progress },
 	fillSeeking: { backgroundColor: colors.text },
@@ -719,6 +1089,31 @@ const styles = StyleSheet.create({
 	time: { color: colors.text, fontSize: font.body, fontVariant: ['tabular-nums'] },
 	hint: { color: colors.textFaint, fontSize: font.small },
 	preview: { position: 'absolute', bottom: px(150), alignItems: 'center' },
+	captionArea: { position: 'absolute', left: space.edge, right: space.edge, bottom: px(80), alignItems: 'center' },
+	captionAreaRaised: { bottom: px(220) },
+	caption: {
+		color: colors.text,
+		fontSize: px(44),
+		lineHeight: px(58),
+		textAlign: 'center',
+		backgroundColor: 'rgba(0, 0, 0, 0.6)',
+		paddingHorizontal: space.md,
+		paddingVertical: space.xs,
+		borderRadius: px(6),
+	},
+	menu: {
+		position: 'absolute',
+		top: space.xl,
+		right: space.edge,
+		bottom: space.xl,
+		flexDirection: 'row',
+		padding: space.lg,
+		borderRadius: px(16),
+		backgroundColor: 'rgba(13, 15, 20, 0.92)',
+	},
+	menuColumn: { width: px(560), marginHorizontal: space.sm },
+	menuHeading: { color: colors.text, fontSize: font.large, fontWeight: '700', marginBottom: space.md },
+	menuItem: { marginBottom: space.sm, alignItems: 'flex-start' },
 	previewImageFrame: {
 		overflow: 'hidden',
 		borderRadius: px(8),
