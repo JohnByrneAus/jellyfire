@@ -35,7 +35,9 @@ Fire TV criteria that apply:
 - [ ] Change the TV's input or turn the TV off and on during playback.
 - [ ] Restart the Fire TV, then open the app.
 - [ ] Pause a video and let the screensaver start: the video stays paused.
-- [ ] Ask Alexa something during playback.
+- [ ] Ask Alexa something during playback. (Skip this if you don't have Alexa:
+  Jellyfire does nothing special with Alexa, and Vega's player pauses or
+  lowers the sound by itself.)
 - [ ] Bluetooth headphones or speaker, if you have one: sound follows it.
 - [ ] Everything works with the remote alone, and focus is always visible.
 - [ ] Anything that takes more than a few seconds shows a loading indicator.
@@ -85,3 +87,32 @@ Everything else, including the testing instructions for Amazon's test team, is
 in `listing.md`. The privacy policy URL is
 <https://github.com/JohnByrneAus/jellyfire/blob/main/PRIVACY.md>, so the
 repository must be public before you submit.
+
+## 6. Submit in the Amazon Developer Console
+
+These steps were written before seeing the console, so button names may differ
+slightly.
+
+1. Go to <https://developer.amazon.com/apps-and-games/console> and choose
+   **Sign in**.
+2. Sign in with the **same Amazon developer account** you use for
+   `vega devmode login`. Registration is free.
+3. If the console asks you to finish your **account profile**, **verify your
+   identity**, or fill in **tax and payment details**, do that first.
+4. **Add a new app** and choose the **Fire TV / Vega OS** option. Vega apps go
+   through the same submission steps as Fire OS apps.
+5. Work through each step:
+   - Text: copy it from `store/listing.md`.
+   - Images and screenshots: use the files in `store/images/`, with the table in
+     section 3 to match each file to its field.
+   - App file: upload `build/armv7-release/jellyfin-vega-client_armv7.vpkg`. If
+     the console asks for other device types, the `aarch64` and `x86_64`
+     packages are in the other `build/<arch>-release/` folders.
+6. On the release details step, paste the **testing instructions** from
+   `listing.md` into the **Testing instructions** field. Amazon's reviewers use
+   them to sign in to the demo server.
+
+If the code has changed since the last build, run `npm run build:release`
+(section 1) before uploading. If the console asks for something that isn't in
+`listing.md`, write down what it asks and work out the answer before
+submitting.
